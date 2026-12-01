@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -43,6 +43,10 @@ export default function DriverCard({
 
   const initialRef = useRef(driver);
   const onChangeRef = useRef(onChange);
+  // 提交成功但还没渲染出结果的那一次 run 句柄。ok 由结果卡渲染后收尾（见 run-gate.ts），
+  // 这里只暂存。StrictMode 下 effect 会跑两次，第二次 ref 已空 → 不会重复发。
+  const pendingRunRef = useRef<{ ok: () => void } | null>(null);
+  const [resultTicket, setResultTicket] = useState(0);
   useEffect(() => {
     initialRef.current = driver;
   }, [driver]);
@@ -90,13 +94,22 @@ export default function DriverCard({
           } else {
             onNotify?.('Driver saved in this browser.');
           }
-          run.ok();
+          // 不在这里发 ok：保存成功不等于用户看到结果。交给结果卡渲染后的 effect。
+          pendingRunRef.current = run;
+          setResultTicket((ticket) => ticket + 1);
         } catch {
           run.fail('unknown');
         }
       },
       () => run.fail('input_invalid'),
     )(event);
+  };
+
+  const handleResultRendered = () => {
+    const run = pendingRunRef.current;
+    if (!run) return;
+    pendingRunRef.current = null;
+    run.ok();
   };
 
   const driverName = driver.label.trim() || `Driver ${index + 1}`;
@@ -253,7 +266,12 @@ export default function DriverCard({
         </div>
       </form>
 
-      <DriverResultCard items={items} driverName={driverName} />
+      <DriverResultCard
+        items={items}
+        driverName={driverName}
+        renderTicket={resultTicket}
+        onResultRendered={handleResultRendered}
+      />
     </article>
   );
 }

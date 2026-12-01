@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { formatHumanDate } from '../../lib/calc/date';
 import {
   countMissingInputs,
@@ -6,10 +7,15 @@ import {
   type ExpiryStatus,
 } from '../../lib/calc/expiry';
 import { DISCLAIMER_SENTENCE } from '../../lib/site';
+import { shouldCompleteRun } from '../../lib/telemetry/run-gate';
 
 interface Props {
   items: ExpiryItem[];
   driverName: string;
+  /** 只在表单提交成功时递增（DriverCard 管）。它是「这一次使用」的唯一句柄。 */
+  renderTicket?: number;
+  /** 结果卡进 DOM 之后回调一次，由 DriverCard 收尾（发 run.ok）。 */
+  onResultRendered?: () => void;
 }
 
 const GROUP_ORDER: { status: ExpiryStatus; title: string }[] = [
@@ -51,9 +57,24 @@ function daysText(item: ExpiryItem): string {
   return `Due in ${days} day${days === 1 ? '' : 's'}`;
 }
 
-export default function DriverResultCard({ items, driverName }: Props) {
+export default function DriverResultCard({
+  items,
+  driverName,
+  renderTicket = 0,
+  onResultRendered,
+}: Props) {
   const next = nextDueItem(items);
   const missing = countMissingInputs(items);
+
+  // 「完成」在这里发：useEffect 跑在 commit 之后，也就是结果卡真的进了 DOM。
+  // 只认 renderTicket（提交成功才递增），不认 items —— items 会被 300ms 自动保存
+  // 反复改，拿它当信号会把「打字打到一半」也算成完成。
+  useEffect(() => {
+    if (renderTicket <= 0) return;
+    if (!shouldCompleteRun(items.length)) return;
+    onResultRendered?.();
+    // 故意只依赖 renderTicket：items 是这次提交的产物，不需要再触发。
+  }, [renderTicket]);
 
   return (
     <section className="result-card" aria-label={`Results for ${driverName}`} aria-live="polite">
