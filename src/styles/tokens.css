@@ -37,3 +37,19 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-serif: ui-serif, Georgia, "Times New Roman", serif;
 }
+
+/* === Account UI theme override === dqf-expiration-tracker 马尼拉纸复古 */
+:root {
+  --auth-primary:       var(--green);             /* #2f6b4f 墨绿印章 */
+  --auth-primary-hover: var(--manila-deep);       /* #b8873b 深马尼拉 */
+  --auth-surface:       var(--paper-raised);      /* #fffdf8 马尼拉白 */
+  --auth-surface-raised:var(--paper-raised);
+  --auth-text:          var(--ink);               /* #1e1b18 */
+  --auth-text-secondary:var(--ink-muted);         /* #5b554d */
+  --auth-border:        var(--line);              /* #d8cfc0 */
+  --auth-danger:        var(--stamp-red);         /* #a63d2f 印章红 */
+  --auth-radius-lg:     4px;                      /* 复古直角风 */
+  --auth-radius-md:     var(--radius-md);         /* 8px */
+  --auth-modal-shadow:  var(--shadow-card);       /* 纸质卡片阴影 */
+  --auth-overlay:       rgba(30, 27, 24, 0.45);
+}
