@@ -149,18 +149,39 @@ describe('源码形状：完成事件不许回到「保存成功」那一刻', (
     return src.slice(start, end);
   }
 
-  it('handleSubmit 里没有 run.ok —— 保存成功不再等于完成', () => {
+  it('handleSubmit 先防重再发 run_start —— 双击不产生两条 run_start', () => {
     const body = fnBody(cardSrc, 'handleSubmit');
-    expect(body).not.toMatch(/\.ok\s*\(/);
+    const guard = body.indexOf('submittingRef.current');
+    const runCall = body.indexOf("window.VR.run('dqf-tracker')");
+    expect(guard, '必须先判断 submittingRef').toBeGreaterThan(-1);
+    expect(runCall, 'run_start 只能在防重判断之后发').toBeGreaterThan(guard);
+    expect(body).toMatch(/event\.preventDefault\(\)/);
+    // 提交按钮在这一次使用结束前必须是 disabled，不能只靠事件里的 ref 兜底。
+    expect(cardSrc).toMatch(/disabled=\{submitting\}/);
+  });
+
+  it('非草稿路径把 ok 交给结果卡，草稿路径在卸载前收尾', () => {
+    const body = fnBody(cardSrc, 'handleSubmit');
     expect(body).toMatch(/pendingRunRef\.current\s*=\s*run;/);
     expect(body).toMatch(/setResultTicket\(\(ticket\)\s*=>\s*ticket\s*\+\s*1\)/);
     expect(body).toMatch(/run\.fail\(/);
+    // 草稿卡保存后会被父组件卸载，结果卡不再跑 effect，必须在 return 前配对 run_done。
+    expect(body).toMatch(/run\.ok\(\);\s*releaseSubmit\(\);/);
   });
 
-  it('ok 只在 handleResultRendered 里发，而且它取的是暂存句柄', () => {
+  it('上一次 run 没有收尾时，新提交前先结算，避免孤儿 run_start', () => {
+    const body = fnBody(cardSrc, 'handleSubmit');
+    const settle = body.indexOf('settlePending()');
+    const runCall = body.indexOf("window.VR.run('dqf-tracker')");
+    expect(settle, '必须先结算旧句柄').toBeGreaterThan(-1);
+    expect(runCall, '结算后才能开新 run').toBeGreaterThan(settle);
+  });
+
+  it('ok 只在结果卡渲染后发，而且它取的是暂存句柄', () => {
     const body = fnBody(cardSrc, 'handleResultRendered');
     expect(body).toMatch(/pendingRunRef\.current/);
     expect(body).toMatch(/\.ok\(\)/);
+    expect(body).toMatch(/releaseSubmit\(\)/);
   });
 
   it('DriverResultCard 的 ok 回调在 useEffect 内，且只认 renderTicket', () => {

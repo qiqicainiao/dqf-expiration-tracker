@@ -45,7 +45,15 @@ export default function DriverCard({
   const onChangeRef = useRef(onChange);
   // 提交成功但还没渲染出结果的那一次 run 句柄。ok 由结果卡渲染后收尾（见 run-gate.ts），
   // 这里只暂存。StrictMode 下 effect 会跑两次，第二次 ref 已空 → 不会重复发。
-  const pendingRunRef = useRef<{ ok: () => void } | null>(null);
+  const pendingRunRef = useRef<{
+    ok: () => void;
+    fail: (errorCode?: 'input_invalid' | 'timeout' | 'upstream_5xx' | 'quota' | 'auth' | 'unknown') => void;
+  } | null>(null);
+  // 一次使用还没结束时锁住这张卡：双击 / Enter+click 会各触发一次 submit，
+  // 每次都会 window.VR.run() 发一条 run_start，最终只有一条能配对 run_done，
+  // 完成率的分母就被自己的重复点击放大了。
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
   const [resultTicket, setResultTicket] = useState(0);
   useEffect(() => {
     initialRef.current = driver;
@@ -78,7 +86,29 @@ export default function DriverCard({
 
   const documentsMessage = errors.documents?.message;
 
+  const releaseSubmit = () => {
+    submittingRef.current = false;
+    setSubmitting(false);
+  };
+
+  // 上一次 run 没有等到结果卡收尾（例如结果条数为 0）就再也没有机会结束时，
+  // 必须先配一条 run_done 再开新 run，否则历史 run_start 会永久悬空。
+  const settlePending = () => {
+    const run = pendingRunRef.current;
+    if (!run) return;
+    pendingRunRef.current = null;
+    run.fail('unknown');
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    // 同一次使用的结果还没出来，这次点击/回车不是第二次使用。
+    if (submittingRef.current) {
+      event.preventDefault();
+      return;
+    }
+    submittingRef.current = true;
+    setSubmitting(true);
+    settlePending();
     const run = window.VR.run('dqf-tracker');
     void form.handleSubmit(
       (values) => {
@@ -89,19 +119,29 @@ export default function DriverCard({
             const saved = onSaveDraft?.(next) === true;
             if (!saved) {
               run.fail('quota');
+              releaseSubmit();
               return;
             }
-          } else {
-            onNotify?.('Driver saved in this browser.');
+            // 草稿卡保存后会被父组件卸载（draft → drivers），这张卡的 DriverResultCard
+            // 不会再跑 effect。结果在点击保存前已经渲染在这张卡上，所以在这里收尾，
+            // 否则每次保存示例都会留下一条没有 run_done 的 run_start。
+            run.ok();
+            releaseSubmit();
+            return;
           }
+          onNotify?.('Driver saved in this browser.');
           // 不在这里发 ok：保存成功不等于用户看到结果。交给结果卡渲染后的 effect。
           pendingRunRef.current = run;
           setResultTicket((ticket) => ticket + 1);
         } catch {
           run.fail('unknown');
+          releaseSubmit();
         }
       },
-      () => run.fail('input_invalid'),
+      () => {
+        run.fail('input_invalid');
+        releaseSubmit();
+      },
     )(event);
   };
 
@@ -110,7 +150,19 @@ export default function DriverCard({
     if (!run) return;
     pendingRunRef.current = null;
     run.ok();
+    releaseSubmit();
   };
+
+  // 兜底：提交成功但没有任何可展示条目时，结果卡不会回调，锁必须在这里释放。
+  // （表单 schema 要求至少一个日期，正常路径走不到；留着是为了不会永久锁死按钮。）
+  useEffect(() => {
+    if (resultTicket <= 0) return;
+    if (items.length > 0) return;
+    settlePending();
+    releaseSubmit();
+    // settlePending/releaseSubmit 都是稳定的 ref/setState 操作，不需要进依赖。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultTicket, items.length]);
 
   const driverName = driver.label.trim() || `Driver ${index + 1}`;
 
@@ -244,8 +296,9 @@ export default function DriverCard({
           <button
             type="submit"
             className="btn btn--small"
-            aria-busy={form.formState.isSubmitting ? 'true' : undefined}
-            data-loading={form.formState.isSubmitting ? 'true' : undefined}
+            disabled={submitting}
+            aria-busy={submitting || form.formState.isSubmitting ? 'true' : undefined}
+            data-loading={submitting || form.formState.isSubmitting ? 'true' : undefined}
           >
             {isDraft ? 'Save these dates' : 'Save driver'}
           </button>
