@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node scripts/emit-csp-hashes.mjs",
     "postbuild": "node scripts/emit-csp-hashes.mjs",
     "preview": "astro preview",
     "design:lint": "node scripts/design-lint.mjs",
