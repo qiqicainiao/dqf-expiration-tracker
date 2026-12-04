@@ -4,7 +4,10 @@
 
 ## Pages
 - [DQF Expiration Tracker](https://dqfsuite.com/): free date calculator for medical certificates, MVR pulls, CDL expiration, annual reviews, road tests, and employment verification.
-- [How to build your first DQF](https://dqfsuite.com/blog/how-to-build-your-first-dqf/): guide to the documents, dates, and common gaps. A guide, not a compliance determination.
+- [DQF guides](https://dqfsuite.com/tools/): hub of guides to Part 391 documents and expiration dates.
+- [How to build your first DQF](https://dqfsuite.com/tools/how-to-build-your-first-dqf/): guide to the documents, dates, and common gaps. A guide, not a compliance determination.
+- [Part 391 DQF requirements](https://dqfsuite.com/tools/fmcs-part-391-dqf-requirements/): reference table of documents, citations, and recurring dates.
+- [DQF expiration reminder](https://dqfsuite.com/tools/dqf-expiration-reminder-app/): how to keep medical, MVR, CDL, and annual review dates visible.
 - [Privacy policy](https://dqfsuite.com/privacy/): local storage, export, deletion, and what this build does not collect.
 - [Terms of service](https://dqfsuite.com/terms/): service description, no legal advice, acceptable use, liability.
 - [Pricing](https://dqfsuite.com/pricing/): free during validation; Pro plan is not yet available.

@@ -14,11 +14,76 @@ interface Props {
   noindex?: boolean;
   jsonLd?: Record<string, unknown>[];
   dataPage?: string;
+  // F2-3: optional additions only; existing output stays unchanged when omitted.
+  breadcrumb?: { label: string; href?: string }[];
+  pageType?: string;
+  datePublished?: string;
+  dateModified?: string;
+  authorName?: string;
+  ogImage?: string;
+  themeColor?: string;
+  citations?: { label: string; url: string }[];
 }
 
-const { title, description, path, noindex = false, jsonLd = [], dataPage = 'page' } = Astro.props;
+const {
+  title,
+  description,
+  path,
+  noindex = false,
+  jsonLd = [],
+  dataPage = 'page',
+  breadcrumb,
+  pageType = 'website',
+  datePublished,
+  dateModified,
+  authorName,
+  ogImage,
+  themeColor = '#f6f1e7',
+  citations = [],
+} = Astro.props;
 const canonical = `${CANONICAL_ORIGIN}${path}`;
 const ogTitle = title;
+const ogType = pageType === 'article' ? 'article' : 'website';
+const ogImageUrl = ogImage
+  ? new URL(ogImage, CANONICAL_ORIGIN).toString()
+  : `${CANONICAL_ORIGIN}/og-image.png`;
+
+const structuredData = jsonLd.map((node) => {
+  if (!citations.length || !node) return node;
+  if (node['@type'] !== 'WebPage' && node['@type'] !== 'Article') return node;
+  const existing = node.citation;
+  const existingNodes = (Array.isArray(existing) ? existing : existing ? [existing] : []) as Record<
+    string,
+    unknown
+  >[];
+  const citationNodes = citations.map((c) => ({
+    '@type': 'CreativeWork',
+    name: c.label,
+    url: c.url,
+  }));
+  const byUrl = new Map<string, Record<string, unknown>>();
+  for (const item of [...citationNodes, ...existingNodes]) {
+    const url = typeof item.url === 'string' ? item.url : '';
+    if (url && !byUrl.has(url)) byUrl.set(url, item);
+  }
+  return {
+    ...node,
+    citation: [...byUrl.values()],
+    isBasedOn: citations.map((c) => c.url),
+  };
+});
+if (breadcrumb?.length) {
+  structuredData.push({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: breadcrumb.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.label,
+      ...(item.href ? { item: new URL(item.href, CANONICAL_ORIGIN).toString() } : {}),
+    })),
+  });
+}
 ---
 
 <!doctype html>
@@ -30,23 +95,26 @@ const ogTitle = title;
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {noindex ? <meta name="robots" content="noindex,nofollow" /> : <meta name="robots" content="index,follow" />}
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content="DQF Expiration Tracker" />
     <meta property="og:title" content={ogTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={`${CANONICAL_ORIGIN}/og-image.png`} />
+    <meta property="og:image" content={ogImageUrl} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={ogTitle} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={`${CANONICAL_ORIGIN}/og-image.png`} />
-    <meta name="theme-color" content="#f6f1e7" />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="theme-color" content={themeColor} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script is:inline src="/_site_config.js?v=1.1.1"></script>
     <script src="/bff/js/vr-dqf-tracker.js?v=3.0.0" data-vr-site="dqf-tracker" defer></script>
-    {jsonLd.map((item) => (
+    {structuredData.map((item) => (
       <script type="application/ld+json" set:html={JSON.stringify(item)} />
     ))}
+    {datePublished && <meta property="article:published_time" content={datePublished} />}
+    {dateModified && <meta property="article:modified_time" content={dateModified} />}
+    {authorName && <meta property="article:author" content={authorName} />}
   </head>
   <body data-page={dataPage}>
     <a class="skip-link" href="#main">Skip to main content</a>

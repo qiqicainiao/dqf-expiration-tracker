@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseImportText } from '../../lib/storage/store';
+import { parseCsvDrivers } from '../../lib/storage/import-export';
 import { siteConfig } from '../../lib/site';
-import type { TrackerStoreV1 } from '../../lib/storage/schema';
+import type { TrackerStoreV2 } from '../../lib/storage/schema';
 
 interface Props {
   open: boolean;
   currentCount: number;
   onClose: () => void;
-  onConfirm: (store: TrackerStoreV1) => void;
+  onConfirm: (store: TrackerStoreV2) => void;
 }
 
 function readFileText(file: File): Promise<string> {
@@ -26,8 +27,9 @@ export default function ImportDialog({ open, currentCount, onClose, onConfirm }:
   const ref = useRef<HTMLDialogElement>(null);
   const [fileName, setFileName] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
-  const [preview, setPreview] = useState<TrackerStoreV1 | null>(null);
+  const [preview, setPreview] = useState<TrackerStoreV2 | null>(null);
   const [reading, setReading] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -45,15 +47,20 @@ export default function ImportDialog({ open, currentCount, onClose, onConfirm }:
       setErrors([]);
       setPreview(null);
       setReading(false);
+      setWarnings([]);
     }
   }, [open]);
 
   const handleFile = async (file: File | undefined) => {
     setErrors([]);
     setPreview(null);
+    setWarnings([]);
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.json')) {
-      setErrors(['Choose a .json backup file.']);
+    const lowerName = file.name.toLowerCase();
+    const isJson = lowerName.endsWith('.json');
+    const isCsv = lowerName.endsWith('.csv');
+    if (!isJson && !isCsv) {
+      setErrors(['Choose a .json backup or .csv file.']);
       return;
     }
     if (file.size > siteConfig.MAX_JSON_BYTES) {
@@ -64,9 +71,10 @@ export default function ImportDialog({ open, currentCount, onClose, onConfirm }:
     setReading(true);
     try {
       const text = await readFileText(file);
-      const result = parseImportText(text);
+      const result = isJson ? parseImportText(text) : parseCsvDrivers(text);
       if (result.ok) {
         setPreview(result.store);
+        setWarnings('warnings' in result ? result.warnings : []);
       } else {
         setErrors(result.errors);
       }
@@ -94,19 +102,19 @@ export default function ImportDialog({ open, currentCount, onClose, onConfirm }:
       }}
     >
       <div className="dialog-inner">
-        <h2 id="import-title">Import a JSON backup</h2>
+        <h2 id="import-title">Import a JSON backup or CSV file</h2>
         <p>
           Importing replaces the {currentCount} driver{currentCount === 1 ? '' : 's'} currently in
           this browser. Your current data stays untouched unless you confirm.
         </p>
 
         <label className="field" htmlFor="import-file">
-          <span>Backup file (.json, 256 KB max)</span>
+          <span>Backup or CSV file (.json / .csv, 256 KB max)</span>
           <input
             id="import-file"
             className="file-input"
             type="file"
-            accept=".json,application/json"
+            accept=".json,.csv,application/json,text/csv"
             onChange={(event) => {
               void handleFile(event.target.files?.[0]);
             }}
@@ -138,6 +146,14 @@ export default function ImportDialog({ open, currentCount, onClose, onConfirm }:
               Consider exporting a backup first.
             </p>
           </div>
+        ) : null}
+
+        {warnings.length > 0 ? (
+          <ul className="import-warnings">
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
         ) : null}
 
         <div className="dialog-actions">

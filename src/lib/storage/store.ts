@@ -5,15 +5,16 @@ import {
   SITE_ID,
   TrackerStoreSchema,
   hasUnsafeKeys,
+  type AuditLogEntry,
   type DriverRecord,
-  type TrackerStoreV1,
+  type TrackerStoreV2,
 } from './schema';
 
 export const STORAGE_KEY = 'dqf_tracker_v1';
 export const QUARANTINE_PREFIX = 'dqf_tracker_quarantine_';
 
 export type LoadResult =
-  | { status: 'ok'; store: TrackerStoreV1; migrated: boolean }
+  | { status: 'ok'; store: TrackerStoreV2; migrated: boolean }
   | { status: 'empty' }
   | { status: 'corrupted'; raw: string | null; quarantineKey: string | null; message: string }
   | { status: 'unavailable' }
@@ -98,7 +99,7 @@ export function loadStore(): LoadResult {
   }
 }
 
-export function saveStore(store: TrackerStoreV1): SaveResult {
+export function saveStore(store: TrackerStoreV2): SaveResult {
   const storage = getStorage();
   if (!storage) return { ok: false, reason: 'unavailable' };
 
@@ -127,7 +128,8 @@ export function clearStore(): boolean {
 export function createStore(
   drivers: DriverRecord[],
   source: 'manual' | 'url_prefill' | 'import' = 'manual',
-): TrackerStoreV1 {
+  auditLog: AuditLogEntry[] = [],
+): TrackerStoreV2 {
   const now = new Date().toISOString();
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -136,19 +138,20 @@ export function createStore(
     rulesVersion: RULES_VERSION,
     drivers,
     meta: { lastSavedAt: now, source },
+    auditLog,
   };
 }
 
-export interface ExportEnvelope extends TrackerStoreV1 {
+export interface ExportEnvelope extends TrackerStoreV2 {
   exportedAt: string;
 }
 
-export function buildExport(store: TrackerStoreV1): ExportEnvelope {
+export function buildExport(store: TrackerStoreV2): ExportEnvelope {
   return { ...store, exportedAt: new Date().toISOString() };
 }
 
 export type ImportParseResult =
-  | { ok: true; store: TrackerStoreV1 }
+  | { ok: true; store: TrackerStoreV2 }
   | { ok: false; errors: string[] };
 
 export function parseImportText(text: string): ImportParseResult {
@@ -199,12 +202,12 @@ export function downloadJson(filename: string, data: unknown): boolean {
   }
 }
 
-export function downloadText(filename: string, text: string): boolean {
+export function downloadText(filename: string, text: string, mime = 'application/json'): boolean {
   if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') {
     return false;
   }
   try {
-    const blob = new Blob([text], { type: 'application/json' });
+    const blob = new Blob([text], { type: mime });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;

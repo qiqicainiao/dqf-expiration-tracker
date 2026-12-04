@@ -1,0 +1,241 @@
+{
+  "schema": "faq-page-jsonld.v1",
+  "source": "src/content/tools",
+  "generated_from": "visible markdown FAQ section",
+  "pages": {
+    "cdl-medical-renewal-tracker": [
+      {
+        "name": "Does the tracker replace the medical certificate?",
+        "text": "No. The tracker stores a date and a label. The certificate itself is the record, and it must exist in the qualification file."
+      },
+      {
+        "name": "How early is too early to renew?",
+        "text": "Renewing early is usually harmless, but the new expiration is set at the exam, so renewing months ahead may shorten the next cycle by the same margin. Plan the 60-day window and avoid renewing a year early."
+      },
+      {
+        "name": "What if the examiner issues a shorter certificate?",
+        "text": "Enter the printed date as it is. A short certificate is a signal to check back sooner, so set the next review from that date rather than assuming the usual maximum."
+      },
+      {
+        "name": "Can I track a non-CDL driver's medical card?",
+        "text": "Yes, in most interstate operations the medical qualification requirement follows the commercial motor vehicle definition rather than CDL status. Confirm the definition that applies to your operation with 49 CFR Part 391."
+      }
+    ],
+    "dolphin-dqf-template": [
+      {
+        "name": "Is a printable DQF template legally required?",
+        "text": "No. Part 391 requires records, not a specific form design. The template is a working aid; confirm what your file must contain against the current rule text."
+      },
+      {
+        "name": "Can I scan the printed template and discard the paper?",
+        "text": "Usually the underlying documents matter more than the index page. Confirm retention requirements before discarding anything, and keep scanned copies legible and backed up."
+      },
+      {
+        "name": "Does the template work for non-CDL drivers?",
+        "text": "The same sections apply to drivers covered by Part 391 regardless of CDL status. Check the vehicle and operation definitions that apply to your fleet, and verify with 49 CFR Part 391 when the answer is not obvious."
+      },
+      {
+        "name": "Should each driver have a separate folder?",
+        "text": "Yes. One folder per driver keeps the dates attributable and the file review faster. Shared folders make it hard to prove which document belongs to whom."
+      }
+    ],
+    "dqf-expiration-reminder-app": [
+      {
+        "name": "Does the tracker send my driver dates anywhere?",
+        "text": "No. Dates and labels stay in your browser. The optional analytics described in the privacy policy record event names and bucketed counts, never driver names, dates, or backup contents."
+      },
+      {
+        "name": "How many drivers can I track?",
+        "text": "Up to five drivers per browser in this build. A larger fleet needs a different storage design, not a bigger spreadsheet."
+      },
+      {
+        "name": "What happens when a rule changes?",
+        "text": "The rule version label on the page and in the footer shows when the date logic was last reviewed. If a citation changes, treat the tracker output as a planning estimate and confirm against the current eCFR text."
+      },
+      {
+        "name": "Can the tracker replace the official file?",
+        "text": "No. It stores dates and labels, not documents. The file itself is the set of records described in 49 CFR Part 391; the tracker only tells you when to open it."
+      }
+    ],
+    "dqf-vs-annual-review": [
+      {
+        "name": "Can the annual review and the MVR pull happen on the same day?",
+        "text": "Yes, and they often do. They remain two requirements with two records. Keep the pull date on the report and the completion date on the review, even when the dates match."
+      },
+      {
+        "name": "Is the annual review required for non-CDL drivers?",
+        "text": "In many interstate operations, yes. Part 391 applies to drivers of commercial motor vehicles as the rule defines them, which is not limited to CDL holders. Check the definition that fits your vehicles and operation rather than assuming CDL status decides it."
+      },
+      {
+        "name": "What date do I enter for the annual review?",
+        "text": "Enter the date the review was actually completed, not the date the folder was updated or the date the MVR arrived. A guessed or back-dated entry looks current and hides the gap it was meant to catch."
+      },
+      {
+        "name": "How do I show a review happened two years ago?",
+        "text": "The record of the review is the evidence: the document showing what was reviewed and when. If the review was performed but never dated, the file cannot show it happened, and the honest fix is to perform and date a review now rather than reconstruct one."
+      }
+    ],
+    "driver-qualification-file-template": [
+      {
+        "name": "Can one template cover both CDL and non-CDL drivers?",
+        "text": "The section list is largely the same, but the license page and the medical requirements can differ. Keep one structure and add a note for the equipment class rather than maintaining two divergent templates."
+      },
+      {
+        "name": "How long should I keep the completed template pages?",
+        "text": "Retention is governed by the rule, not by the template. Confirm the current period in 49 CFR Part 391 before destroying any page, including the index pages that show what used to be on file."
+      },
+      {
+        "name": "What if a driver was licensed in several states?",
+        "text": "The hire-time MVR request should cover each state where the driver held a license during the lookback period. List every state on the template so a missing report is visible rather than assumed."
+      },
+      {
+        "name": "Should the annual review page repeat every year?",
+        "text": "Yes. Keep one page per review so the dates stay legible and the sequence is easy to audit. Stacking years on a single line invites overwriting."
+      }
+    ],
+    "fmcs-part-391-dqf-requirements": [
+      {
+        "name": "Does Part 391 apply to owner-operators?",
+        "text": "A carrier using an owner-operator as a driver still needs a qualification file for that driver. The business relationship changes who provides the documents, not whether the file exists."
+      },
+      {
+        "name": "Is the medical certificate valid for 24 months?",
+        "text": "Not always. Twenty-four months is a common maximum, but examiners can issue a shorter certificate for a condition that needs monitoring. The printed expiration date controls."
+      },
+      {
+        "name": "Can the annual review and the MVR pull happen on the same day?",
+        "text": "Operationally yes, but they remain two separate requirements with two separate records. Keep both dates, even when they fall on the same day."
+      },
+      {
+        "name": "Where does random testing fit?",
+        "text": "Random testing is a program-level requirement under Part 382, not a document in the DQF. It is listed here so the file review does not mistake a program obligation for a missing document."
+      }
+    ],
+    "free-dqf-tracker": [
+      {
+        "name": "Does a free tracker send driver dates to a server?",
+        "text": "No. The list lives in local storage on the device. If a build includes analytics, confirm what it records; the safe pattern is event names and bucketed counts, never names, dates, or export contents."
+      },
+      {
+        "name": "Do I still need the paper or scanned documents?",
+        "text": "Yes. The tracker holds dates and labels, not documents. The qualification file itself remains the set of records described in 49 CFR Part 391, and the tracker only tells you when to open it."
+      },
+      {
+        "name": "Can a free tracker replace a paid fleet system?",
+        "text": "Only for the reminder job. A paid system may add document storage, role permissions, and audit logs. If those matter to your operation, a free tool is a stopgap, not a substitute."
+      },
+      {
+        "name": "What should I do when a date looks wrong?",
+        "text": "Fix the source first: read the document again, and if the printed date is unclear, ask the issuer. Do not adjust the tracker to match a guess, because a corrected-looking list hides a real gap."
+      }
+    ],
+    "hotshot-trucker-dqf": [
+      {
+        "name": "I am the owner and the only driver. Do I still need a file?",
+        "text": "If the operation is covered by Part 391, yes. The file exists for the driver, and the owner is the driver. Being self-employed changes who signs the review, not whether the documents are required."
+      },
+      {
+        "name": "Does a 26,000-pound hotshot truck need a DQF?",
+        "text": "Weight rating is one factor, not the only one, and the commercial motor vehicle definition also looks at operation and configuration. Do not decide from the door sticker alone; verify with 49 CFR Part 391 or counsel."
+      },
+      {
+        "name": "Can a broker ask to see my DQF?",
+        "text": "A broker can ask for proof that you are qualified, and a carrier you lease to will expect the file. Keep a redacted index ready so you can answer the question without handing over medical details to everyone who asks."
+      },
+      {
+        "name": "What if my previous carrier will not return the employment verification?",
+        "text": "Document the request, the date, and the follow-up. The file should show a good-faith effort and the response you received. If the silence continues, verify the proper handling with 49 CFR Part 391 or counsel."
+      }
+    ],
+    "how-long-to-keep-dqf-records": [
+      {
+        "name": "Is three years after termination the correct period?",
+        "text": "Three years is the common reading of the driver qualification file retention rule, but the section has been amended over time and the current wording controls. Confirm the text in the eCFR, and check whether any document in your file falls under a separate provision."
+      },
+      {
+        "name": "Can I keep only scanned copies?",
+        "text": "Yes, if the scans are legible, indexed, backed up, and retrievable on request. A drawer of paper that nobody can search is not better than a well-named folder of PDFs. Store the index where a new employee could use it without calling you."
+      },
+      {
+        "name": "Does a rehire reset the retention clock?",
+        "text": "The old file keeps its own clock from the first termination. The rehire starts a new employment period with new dates. Keep both sections rather than merging them into one undated folder, and mark the rehire date clearly."
+      },
+      {
+        "name": "What if the business changes ownership?",
+        "text": "Records generally travel with the operation. A buyer that continues to use the drivers needs the files, and a seller should not destroy them at closing. Put the transfer in writing, include the file index, and keep a copy of that list."
+      }
+    ],
+    "how-to-build-your-first-dqf": [
+      {
+        "name": "Is a DQF required for non-CDL drivers?",
+        "text": "Yes, in most interstate operations. Part 391 applies to drivers of commercial motor vehicles as defined in the rule, and many non-CDL drivers of vehicles over the weight thresholds are covered. Check the definition that applies to your operation rather than assuming CDL status decides it."
+      },
+      {
+        "name": "How long do I keep a DQF?",
+        "text": "The file must generally be kept for the duration of employment and for a period after the driver leaves, as set by 49 CFR 391.51. The exact retention period depends on the document and the rule text in force; keep the file until you have confirmed the applicable retention requirement."
+      },
+      {
+        "name": "What happens if a medical certificate expires?",
+        "text": "The driver generally cannot operate a commercial motor vehicle until a new certificate is issued. The tracker flags the expiration, but it does not extend it. Treat the printed expiration date as the deadline, not a reminder."
+      },
+      {
+        "name": "Can I keep the DQF only in a browser?",
+        "text": "The tracker stores labels and dates in your browser's localStorage. That is convenient, not archival. Export a JSON backup and keep the underlying documents in a separate, access-controlled folder."
+      }
+    ],
+    "is-the-fmcsa-medical-requirement-different-for-cdl": [
+      {
+        "name": "Do non-CDL drivers need a DOT medical card?",
+        "text": "Not every non-CDL driver, but many do. The trigger is whether the driver operates a commercial motor vehicle as the rule defines it, not whether the driver holds a CDL. Check the vehicle definition against your operation, and verify with 49 CFR Part 391 when the answer is close."
+      },
+      {
+        "name": "Can a CDL holder drive on an expired medical certificate?",
+        "text": "Generally no, not while operating a CMV that requires qualification. The certificate's expiration ends the qualification until a new one is issued. The state record may also reflect the lapse, so renew before the date rather than after it."
+      },
+      {
+        "name": "Does a CDL medical certificate work for a non-CDL driving job?",
+        "text": "The certificate is issued to the driver by a medical examiner listed on the national registry, and the same certificate can support qualification in a non-CDL CMV role. What differs is where it is filed and who checks it, not the document itself. Confirm the examiner and certificate meet the current Part 391 requirements."
+      },
+      {
+        "name": "What changes if the driver never leaves the state?",
+        "text": "Potentially a lot, and not in a direction this page can promise. Intrastate-only operations may follow state medical requirements rather than the federal interstate baseline, and states can differ. Verify with the state's rules and, where interstate commerce is involved, with 49 CFR Part 391."
+      }
+    ],
+    "mvr-pull-every-12-months-rule": [
+      {
+        "name": "Can the hire MVR count as the first annual pull?",
+        "text": "At hire the report satisfies the three-year history check. The annual cycle then begins, and the next pull is due within twelve months of the first report. Treating the hire report as an extra year of coverage is the most common way the cycle slips."
+      },
+      {
+        "name": "Is the annual review the same thing as the MVR?",
+        "text": "No. The MVR is the report obtained from the state; the review is the carrier's documented examination of the driving record. They can occur on the same day, but each needs its own date and record."
+      },
+      {
+        "name": "What if the driver held licenses in two states?",
+        "text": "At hire, pull a record from each state licensed in during the prior three years. For the annual pull, confirm the current requirement and cover every state where the driver is licensed. Keep all reports rather than replacing one with another."
+      },
+      {
+        "name": "Do I need an MVR for a non-CDL driver?",
+        "text": "If the driver is covered by Part 391, the MVR requirement applies without regard to CDL status. Check the commercial motor vehicle definition for your operation instead of assuming the license class decides it."
+      }
+    ],
+    "owner-operator-dqf-checklist": [
+      {
+        "name": "Is a DQF required if I lease to a carrier?",
+        "text": "A carrier using you as a driver generally needs a qualification file, and the responsibilities are usually split between you and the carrier. Confirm in writing which pages you supply and which ones the carrier obtains."
+      },
+      {
+        "name": "Does the checklist replace the regulation?",
+        "text": "No. It is a working aid that points at the documents a file normally contains. Confirm the current requirement, including retention, in 49 CFR Part 391 before relying on any line."
+      },
+      {
+        "name": "What if my medical card arrives after the old one expires?",
+        "text": "That is a gap, not a renewal. Record the actual dates and keep the driver out of service until a valid certificate is in hand; do not backdate the new card to close the gap."
+      },
+      {
+        "name": "How many items can I track at once?",
+        "text": "The tracker holds up to five drivers per browser, which is enough for a solo operation with a relief driver. Export a backup after each update so the dates survive a browser reset."
+      }
+    ]
+  }
+}

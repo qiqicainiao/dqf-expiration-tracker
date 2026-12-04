@@ -14,14 +14,14 @@ import {
   SITE_ID,
   type DocumentDates,
   type DriverRecord,
-  type TrackerStoreV1,
+  type TrackerStoreV2,
 } from '../src/lib/storage/schema';
 
 function makeDriver(index: number): DriverRecord {
   const medical: DocumentDates = {
     uuid: `doc-${index}`,
     timestamp: '2026-01-01T00:00:00.000Z',
-    schemaVersion: 1,
+    schemaVersion: 2,
     siteId: SITE_ID,
     type: 'medical',
     expiresOn: '2027-01-01',
@@ -29,7 +29,7 @@ function makeDriver(index: number): DriverRecord {
   return {
     uuid: `driver-${index}`,
     timestamp: '2026-01-01T00:00:00.000Z',
-    schemaVersion: 1,
+    schemaVersion: 2,
     siteId: SITE_ID,
     label: `Driver ${index}`,
     isCdlDriver: true,
@@ -123,7 +123,7 @@ describe('corrupted data and storage availability', () => {
 
   it('reports a newer schema version without quarantining', () => {
     const store = createStore([]);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...store, schemaVersion: 2 }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...store, schemaVersion: 3 }));
     const result = loadStore();
     expect(result.status).toBe('future_version');
     expect(window.localStorage.getItem(STORAGE_KEY)).not.toBeNull();
@@ -131,7 +131,7 @@ describe('corrupted data and storage availability', () => {
 });
 
 describe('import validation', () => {
-  const store: TrackerStoreV1 = createStore([makeDriver(1)]);
+  const store: TrackerStoreV2 = createStore([makeDriver(1)]);
 
   it('accepts a valid exported backup with exportedAt', () => {
     const result = parseImportText(JSON.stringify(buildExport(store)));
@@ -167,13 +167,42 @@ describe('import validation', () => {
 });
 
 describe('migration', () => {
-  it('treats a missing schemaVersion as version 1', () => {
+  it('treats a missing schemaVersion as version 1 and upgrades to v2', () => {
     const store = createStore([makeDriver(1)]);
     const raw: Record<string, unknown> = { ...store };
     delete raw.schemaVersion;
 
     const migrated = migrate(raw);
-    expect(migrated.schemaVersion).toBe(1);
+    expect(migrated.schemaVersion).toBe(2);
     expect(migrated.drivers).toHaveLength(1);
+    expect(migrated.auditLog).toEqual([]);
+  });
+
+  it('migrates a v1 store to v2 and upgrades nested records', () => {
+    const raw = JSON.parse(JSON.stringify(createStore([makeDriver(1)]))) as {
+      schemaVersion: number;
+      auditLog?: unknown;
+      drivers: {
+        schemaVersion: number;
+        documents: { medical: { schemaVersion: number; expiresOn: string } };
+      }[];
+    };
+    raw.schemaVersion = 1;
+    delete raw.auditLog;
+    raw.drivers[0].schemaVersion = 1;
+    raw.drivers[0].documents.medical.schemaVersion = 1;
+
+    const migrated = migrate(raw);
+    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.auditLog).toEqual([]);
+    expect(migrated.drivers[0].schemaVersion).toBe(2);
+    expect(migrated.drivers[0].documents.medical?.schemaVersion).toBe(2);
+    expect(migrated.drivers[0].documents.medical?.expiresOn).toBe('2027-01-01');
+  });
+
+  it('still reports a newer version instead of migrating down', () => {
+    expect(() => migrate({ ...createStore([]), schemaVersion: 3 })).toThrowError(
+      /newer version/,
+    );
   });
 });

@@ -1,0 +1,83 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumb from '../../components/ui/Breadcrumb.astro';
+import Card from '../../components/ui/Card.astro';
+import Prose from '../../components/content/Prose.astro';
+import { CANONICAL_ORIGIN } from '../../lib/site';
+
+export async function getStaticPaths() {
+  const toTagSlug = (tag: string) => tag.toLowerCase().replace(/\s+/g, '-');
+  const entries = await getCollection('tools', ({ data }) => !data.noindex);
+  const tags = new Map<string, { label: string; entries: typeof entries }>();
+  for (const entry of entries) {
+    for (const tag of entry.data.tags) {
+      const slug = toTagSlug(tag);
+      const bucket = tags.get(slug) ?? { label: tag, entries: [] };
+      bucket.entries.push(entry);
+      tags.set(slug, bucket);
+    }
+  }
+  return [...tags.entries()].map(([slug, bucket]) => ({
+    params: { tag: slug },
+    props: { tag: bucket.label, entries: bucket.entries },
+  }));
+}
+
+const { tag, entries } = Astro.props;
+const tagSlug = tag.toLowerCase().replace(/\s+/g, '-');
+const path = `/tag/${tagSlug}/`;
+const canonical = `${CANONICAL_ORIGIN}${path}`;
+const breadcrumb = [
+  { label: 'Home', href: '/' },
+  { label: 'Guides', href: '/tools/' },
+  { label: tag },
+];
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `${tag} — DQF guides`,
+    description: `DQF guides tagged ${tag}.`,
+    url: canonical,
+    inLanguage: 'en',
+  },
+];
+---
+
+<BaseLayout
+  title={`${tag} — DQF Expiration Tracker`}
+  description={`DQF guides tagged ${tag}: document requirements, expiration dates, and tracking for small fleets.`}
+  path={path}
+  jsonLd={jsonLd}
+  pageType="website"
+  dataPage="tools"
+>
+  <div class="container">
+    <Prose>
+      <Breadcrumb items={breadcrumb} />
+      <h1>Tag: {tag}</h1>
+      <p>{entries.length} guide{entries.length === 1 ? '' : 's'} tagged “{tag}”.</p>
+      <div class="vr-grid">
+        {entries.map((entry) => (
+          <Card href={`/tools/${entry.id}/`} title={entry.data.title}>
+            <p>{entry.data.description}</p>
+          </Card>
+        ))}
+      </div>
+      <p><a href="/tools/">← All DQF guides</a></p>
+    </Prose>
+  </div>
+</BaseLayout>
+
+<style>
+  .vr-grid {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    margin-bottom: var(--space-6);
+  }
+  .vr-grid :global(p) {
+    margin: 0;
+  }
+</style>

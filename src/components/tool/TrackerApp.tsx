@@ -6,10 +6,11 @@ import {
   SCHEMA_VERSION,
   SITE_ID,
   createUuid,
+  type AuditLogEntry,
   type DocumentDates,
   type DocType,
   type DriverRecord,
-  type TrackerStoreV1,
+  type TrackerStoreV2,
 } from '../../lib/storage/schema';
 import {
   STORAGE_KEY,
@@ -24,13 +25,20 @@ import {
   onStorageChange,
   saveStore,
 } from '../../lib/storage/store';
-import { siteConfig } from '../../lib/site';
+import { RULES_VERSION, siteConfig } from '../../lib/site';
+import { clearPlanCurrent, syncPlanFromDrivers } from '../../lib/storage/plan';
+import { clearLocalIdentity } from '../../lib/storage/identity';
+import { trackPlanEvent } from '../../lib/telemetry/plan-events';
+import { appendAuditLog, diffDrivers, summarizeImport } from '../../lib/storage/audit-log';
+import { buildCsvTemplate } from '../../lib/storage/import-export';
 import DriverCard from './DriverCard';
 import EmptyState from './EmptyState';
 import FleetSummary from './FleetSummary';
 import DataToolbar from './DataToolbar';
 import ImportDialog from './ImportDialog';
 import ClearConfirmDialog from './ClearConfirmDialog';
+import ExpiryAlertPanel from './ExpiryAlertPanel';
+import AuditLogPanel from './AuditLogPanel';
 
 interface BannerState {
   kind: 'info' | 'danger';
@@ -62,6 +70,34 @@ const PREFILL_FIELDS: {
   { param: 'road', docType: 'road_test', field: 'completedOn' },
   { param: 'ev', docType: 'employment_verification', field: 'verifiedOn' },
 ];
+
+// F2-7：长尾页 CTA 的预填参数，只认白名单值，绝不创建司机或自动保存。
+const PREFILL_DOC_TYPE_LABELS: Record<string, string> = {
+  cdl: 'CDL expiration',
+  mvr: 'MVR pull',
+  medical: 'Medical certificate',
+};
+
+const PREFILL_BUCKET_LABELS: Record<string, string> = {
+  '30': 'due within 30 days',
+  '60': 'due within 60 days',
+  overdue: 'already overdue',
+};
+
+function buildPrefillNote(search: string): string {
+  const params = new URLSearchParams(search);
+  const docType = (params.get('doc_type') ?? '').toLowerCase();
+  const bucket = (params.get('bucket') ?? '').toLowerCase();
+  const docLabel = PREFILL_DOC_TYPE_LABELS[docType];
+  const bucketLabel = PREFILL_BUCKET_LABELS[bucket];
+
+  if (!docLabel && !bucketLabel) return '';
+
+  const parts: string[] = [];
+  if (docLabel) parts.push(`the ${docLabel} document`);
+  if (bucketLabel) parts.push(`items ${bucketLabel}`);
+  return `Opened from a guide link about ${parts.join(' and ')}. Nothing is saved until you add a driver — every document type and status is still listed.`;
+}
 
 function buildPrefillDriver(search: string): PrefillResult {
   const params = new URLSearchParams(search);
@@ -119,14 +155,20 @@ export default function TrackerApp() {
   const [banner, setBanner] = useState<BannerState | null>(null);
   const [crossTab, setCrossTab] = useState(false);
   const [prefillInvalid, setPrefillInvalid] = useState(false);
+  const [prefillNote, setPrefillNote] = useState('');
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [toast, setToast] = useState<ToastState | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
+  const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
+  const [savedRulesVersion, setSavedRulesVersion] = useState<string | null>(null);
 
   const driversRef = useRef<DriverRecord[]>([]);
   const draftRef = useRef<DriverRecord | null>(null);
+  const auditLogRef = useRef<AuditLogEntry[]>([]);
+  // F3-6：audit diff 的基准是上次成功保存的快照，而非当前渲染值（debounce 后二者相等会得到空 diff）。
+  const savedDriversRef = useRef<DriverRecord[]>([]);
   const storageModeRef = useRef<'ready' | 'memory'>('ready');
   const saver = useMemo(() => createDebouncedSaver(300), []);
   const toastTimer = useRef<number | null>(null);
@@ -154,11 +196,28 @@ export default function TrackerApp() {
         setSaveState('error');
         return false;
       }
-      const store = createStore(nextDrivers, source);
+      const now = new Date().toISOString();
+      const entries =
+        source === 'import'
+          ? [summarizeImport(nextDrivers.length, now)]
+          : diffDrivers(savedDriversRef.current, nextDrivers, now);
+      const nextAuditLog = appendAuditLog(auditLogRef.current, entries);
+      const store = createStore(nextDrivers, source, nextAuditLog);
       const result = saveStore(store);
       if (result.ok) {
+        savedDriversRef.current = nextDrivers;
+        auditLogRef.current = nextAuditLog;
+        setAuditLog(nextAuditLog);
+        setSavedRulesVersion(RULES_VERSION);
         setSavedAt(store.updatedAt);
         setSaveState('saved');
+        // F3-0: 每次保存同步方案对象（分配人/里程碑/临时补位保留）。
+        syncPlanFromDrivers(nextDrivers, source);
+        trackPlanEvent('plan_save', {
+          site_id: SITE_ID,
+          driver_count: nextDrivers.length,
+          source,
+        });
         return true;
       }
       storageModeRef.current = 'memory';
@@ -179,6 +238,10 @@ export default function TrackerApp() {
     const result = loadStore();
     if (result.status === 'ok') {
       setDrivers(result.store.drivers);
+      savedDriversRef.current = result.store.drivers;
+      auditLogRef.current = result.store.auditLog;
+      setAuditLog(result.store.auditLog);
+      setSavedRulesVersion(result.store.rulesVersion);
       setSavedAt(result.store.meta?.lastSavedAt ?? result.store.updatedAt);
       setSaveState('saved');
     } else if (result.status === 'corrupted') {
@@ -204,6 +267,7 @@ export default function TrackerApp() {
       });
     }
 
+    setPrefillNote(buildPrefillNote(window.location.search));
     const prefill = buildPrefillDriver(window.location.search);
     if (prefill.invalidCount > 0) setPrefillInvalid(true);
     if (prefill.driver) {
@@ -334,8 +398,15 @@ export default function TrackerApp() {
     );
   }, [showToast]);
 
+  const handleDownloadTemplate = useCallback(() => {
+    const ok = downloadText('dqf-tracker-template.csv', buildCsvTemplate(), 'text/csv');
+    showToast(
+      ok ? 'CSV template downloaded.' : 'Could not create the download. Try another browser.',
+    );
+  }, [showToast]);
+
   const handleImport = useCallback(
-    (store: TrackerStoreV1) => {
+    (store: TrackerStoreV2) => {
       setDrivers(store.drivers);
       setDraft(null);
       setImportOpen(false);
@@ -357,6 +428,13 @@ export default function TrackerApp() {
     }
     skipNextSave.current = true;
     clearStore();
+    // F3-0: 全量清除时方案与 local_uuid 一并失效（旧 subject_ref 不再可用）。
+    clearPlanCurrent();
+    clearLocalIdentity();
+    savedDriversRef.current = [];
+    auditLogRef.current = [];
+    setAuditLog([]);
+    setSavedRulesVersion(null);
     setDrivers([]);
     setDraft(null);
     setClearOpen(false);
@@ -440,6 +518,12 @@ export default function TrackerApp() {
         </span>
       </div>
 
+      {prefillNote ? (
+        <div className="banner banner--info" id="dqf-prefill-note" role="status">
+          <p>{prefillNote}</p>
+        </div>
+      ) : null}
+
       {banner ? (
         <div className={`banner${banner.kind === 'danger' ? ' banner--danger' : ''}`} role="alert">
           <p>{banner.text}</p>
@@ -519,6 +603,12 @@ export default function TrackerApp() {
         <div className="tracker-loading" aria-hidden="true" />
       ) : (
         <>
+          <ExpiryAlertPanel
+            drivers={drivers}
+            today={today}
+            savedRulesVersion={savedRulesVersion}
+            currentRulesVersion={RULES_VERSION}
+          />
           {draft ? (
             <div className="driver-list">
               <DriverCard
@@ -578,7 +668,9 @@ export default function TrackerApp() {
             onExport={handleExport}
             onImport={() => setImportOpen(true)}
             onClear={() => setClearOpen(true)}
+            onDownloadTemplate={handleDownloadTemplate}
           />
+          <AuditLogPanel entries={auditLog} />
         </>
       )}
 

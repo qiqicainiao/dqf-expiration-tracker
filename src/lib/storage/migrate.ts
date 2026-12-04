@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, TrackerStoreSchema, hasUnsafeKeys, type TrackerStoreV1 } from './schema';
+import { SCHEMA_VERSION, TrackerStoreSchema, hasUnsafeKeys, type TrackerStoreV2 } from './schema';
 
 export type MigrationErrorCode = 'newer' | 'invalid';
 
@@ -14,9 +14,35 @@ export class MigrationError extends Error {
 
 type Migration = (input: unknown) => unknown;
 
-const migrations: Record<number, Migration> = {};
+// v1 → v2：补 auditLog，store 与嵌套 driver/document 的 schemaVersion 全部升到 2。
+const migrateV1ToV2: Migration = (input) => {
+  const store = { ...(input as Record<string, unknown>) };
+  store.schemaVersion = 2;
+  store.auditLog = [];
+  const drivers = Array.isArray(store.drivers) ? store.drivers : [];
+  store.drivers = drivers.map((driver) => {
+    const record = { ...(driver as Record<string, unknown>) };
+    record.schemaVersion = 2;
+    const documents =
+      record.documents && typeof record.documents === 'object' && !Array.isArray(record.documents)
+        ? (record.documents as Record<string, unknown>)
+        : {};
+    const nextDocuments: Record<string, unknown> = {};
+    for (const [key, doc] of Object.entries(documents)) {
+      nextDocuments[key] =
+        doc && typeof doc === 'object' && !Array.isArray(doc)
+          ? { ...(doc as Record<string, unknown>), schemaVersion: 2 }
+          : doc;
+    }
+    record.documents = nextDocuments;
+    return record;
+  });
+  return store;
+};
 
-export function migrate(raw: unknown): TrackerStoreV1 {
+const migrations: Record<number, Migration> = { 1: migrateV1ToV2 };
+
+export function migrate(raw: unknown): TrackerStoreV2 {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new MigrationError('invalid', 'Saved data is not an object.');
   }
@@ -56,5 +82,5 @@ export function migrate(raw: unknown): TrackerStoreV1 {
     throw new MigrationError('invalid', `Saved data is invalid at ${path}: ${first?.message}`);
   }
 
-  return parsed.data as TrackerStoreV1;
+  return parsed.data as TrackerStoreV2;
 }

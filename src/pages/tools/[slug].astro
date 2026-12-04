@@ -1,0 +1,187 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumb from '../../components/ui/Breadcrumb.astro';
+import Card from '../../components/ui/Card.astro';
+import Prose from '../../components/content/Prose.astro';
+import CiteBlock from '../../components/ui/CiteBlock.astro';
+import { CANONICAL_ORIGIN, RULES_VERSION } from '../../lib/site';
+import faqJson from '../../data/faq-jsonld.generated.json';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('tools', ({ data }) => !data.noindex);
+  return entries.map((entry) => {
+    // Hard rule: file name = slug field = entry.id.
+    if (entry.data.slug !== entry.id) {
+      throw new Error(`[tools] slug mismatch: "${entry.id}.md" declares slug "${entry.data.slug}"`);
+    }
+    return { params: { slug: entry.id }, props: { entry } };
+  });
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const allTools = await getCollection('tools', ({ data }) => !data.noindex);
+const relatedA = allTools.filter((e) => e.id !== entry.id && e.data.intentLevel === 'A').slice(0, 3);
+const { title, description, datePublished, dateModified, authorName, prefill, tags, category, jsonLdType, sources } = entry.data;
+
+const path = `/tools/${entry.id}/`;
+const canonical = `${CANONICAL_ORIGIN}${path}`;
+const prefillQuery = prefill
+  .map((item) => `${encodeURIComponent(item.key)}=${encodeURIComponent(item.value)}`)
+  .join('&');
+const ctaHref = prefillQuery ? `/?${prefillQuery}` : '/';
+
+const breadcrumb = [
+  { label: 'Home', href: '/' },
+  { label: 'Guides', href: '/tools/' },
+  { label: title },
+];
+
+const toIso = (value?: Date) => (value ? value.toISOString() : undefined);
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: title,
+    description,
+    url: canonical,
+    inLanguage: 'en',
+    ...(datePublished ? { datePublished: toIso(datePublished) } : {}),
+    ...(dateModified ? { dateModified: toIso(dateModified) } : {}),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: title,
+    description,
+    url: canonical,
+    inLanguage: 'en',
+    ...(datePublished ? { datePublished: toIso(datePublished) } : {}),
+    ...(dateModified ? { dateModified: toIso(dateModified) } : {}),
+    ...(authorName ? { author: { '@type': 'Organization', name: authorName } } : {}),
+    citation: {
+      '@type': 'CreativeWork',
+      name: `49 CFR Part 391 (FMCSA) — rule ${RULES_VERSION}`,
+      url: 'https://www.ecfr.gov/current/title-49/subtitle-B/chapter-III/subchapter-B/part-391',
+    },
+  },
+];
+const faqItems: { name: string; text: string }[] = (faqJson.pages as Record<string, { name: string; text: string }[]>)[entry.id] || [];
+if (faqItems.length) {
+  jsonLd.push({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqItems.map((q) => ({
+      '@type': 'Question',
+      name: q.name,
+      acceptedAnswer: { '@type': 'Answer', text: q.text },
+    })),
+  });
+}
+---
+
+<BaseLayout
+  title={`${title} — DQF Expiration Tracker`}
+  description={description}
+  path={path}
+  jsonLd={jsonLd}
+  citations={sources.map((s) => ({ label: s.label, url: s.url }))}
+  pageType="article"
+  datePublished={toIso(datePublished)}
+  dateModified={toIso(dateModified)}
+  authorName={authorName}
+  dataPage="tools"
+>
+  <div class="container">
+    <Prose narrow>
+      <Breadcrumb items={breadcrumb} />
+      <h1>{title}</h1>
+      <p>{description}</p>
+
+      <aside class="vr-cta">
+        <p class="vr-cta__text">
+          Open the tracker with this view pre-set, then enter your own dates. Nothing is saved until
+          you choose to save it.
+        </p>
+        <a class="vr-cta__link" href={ctaHref}>Track your own DQF dates →</a>
+      </aside>
+
+      {sources.map((s) => (
+        <CiteBlock
+          source={s.url}
+          sourceLabel={s.label}
+          scope={s.scope}
+          updated={s.updated}
+          version={s.version}
+        />
+      ))}
+
+      <Content />
+
+      <p class="vr-meta">
+        <span>Category: <a href={`/category/${category}/`}>{category}</a></span>
+        {tags.map((tag) => (
+          <span><a href={`/tag/${tag.toLowerCase().replace(/\s+/g, '-')}/`}>{tag}</a></span>
+        ))}
+      </p>
+      <p class="note">
+        Estimated based on FMCSA Part 391. Not legal advice. Rule version {RULES_VERSION}. This is a
+        guide, not a compliance determination.
+      </p>
+    </Prose>
+
+    {relatedA.length > 0 && (
+      <section class="vr-ui related-guides" aria-labelledby="related-guides-title">
+        <h2 id="related-guides-title">Related guides</h2>
+        <div class="related-guides__grid">
+          {relatedA.map((entry) => (
+            <Card href={`/tools/${entry.id}/`} title={entry.data.title}>
+              <p>{entry.data.description}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .related-guides { margin-block: var(--space-8); }
+  .related-guides h2 { margin: 0 0 var(--space-4); font-size: 1.25rem; }
+  .related-guides__grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .related-guides__grid :global(p) { margin: 0; }
+</style>
+
+<style>
+  .vr-cta {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-6);
+    padding: var(--space-4);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .vr-cta__text {
+    margin: 0;
+    color: var(--text-dim);
+  }
+  .vr-cta__link {
+    font-weight: 600;
+    color: var(--brand);
+  }
+  .vr-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin-top: var(--space-8);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+    font-size: 0.875rem;
+  }
+  .note {
+    margin-top: var(--space-4);
+    font-size: 0.8125rem;
+  }
+</style>

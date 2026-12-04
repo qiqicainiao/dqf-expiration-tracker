@@ -10,11 +10,14 @@ import { DISCLAIMER_SENTENCE, RULES_VERSION_LABEL, siteConfig } from '../../lib/
         A free date tracker for owner-operators and small fleets. Driver data stays in your browser.
       </p>
       <p class="footer-copy">{DISCLAIMER_SENTENCE}</p>
+      <p class="footer-copy">Support: <a href="mailto:apj56423@gmail.com">apj56423@gmail.com</a> (replies within 48 hours)</p>
     </div>
     <nav aria-label="Footer">
       <ul class="footer-links">
         <li><a href="/">Tracker</a></li>
-        <li><a href="/blog/how-to-build-your-first-dqf/">How to build your first DQF</a></li>
+        <li><a href="/tools/">DQF guides</a></li>
+        <li><a href="/faq/">DQF FAQ</a></li>
+        <li><a href="/tools/how-to-build-your-first-dqf/">How to build your first DQF</a></li>
         <li><a href="/privacy/">Privacy policy</a></li>
         <li><a href="/terms/">Terms of service</a></li>
         <li><a href="/pricing">Pricing</a></li>
@@ -64,6 +67,11 @@ import { DISCLAIMER_SENTENCE, RULES_VERSION_LABEL, siteConfig } from '../../lib/
     color: var(--manila);
     font-size: var(--text-sm);
     line-height: 1.55;
+  }
+
+  .footer-copy a {
+    color: var(--paper-raised);
+    text-underline-offset: 3px;
   }
 
   .footer-links {

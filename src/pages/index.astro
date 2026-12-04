@@ -11,6 +11,12 @@ import Disclaimer from '../components/tool/Disclaimer.astro';
 import RelatedLinks from '../components/tool/RelatedLinks.astro';
 import { FAQ_ITEMS } from '../lib/content/faq';
 import { CANONICAL_ORIGIN, RULES_VERSION } from '../lib/site';
+import { getCollection } from 'astro:content';
+import Card from '../components/ui/Card.astro';
+
+const aEntries = (await getCollection('tools', ({ data }) => !data.noindex))
+  .filter((e) => e.data.intentLevel === 'A')
+  .slice(0, 3);
 
 const path = '/';
 const title = 'DQF Expiration Tracker — Free Driver Qualification File Dates';
@@ -108,8 +114,33 @@ const organizationJsonLd = {
   <WhyItMatters />
   <Faq />
   <Disclaimer />
+
+  {aEntries.length > 0 && (
+    <section class="section vr-ui home-guides" aria-labelledby="home-guides-title">
+      <div class="container">
+        <h2 id="home-guides-title">Popular guides</h2>
+        <p class="home-guides__lede">DQF and driver-qualification-file guides — keep dates and requirements straight.</p>
+        <div class="home-guides__grid">
+          {aEntries.map((entry) => (
+            <Card href={`/tools/${entry.id}/`} title={entry.data.title}>
+              <p>{entry.data.description}</p>
+            </Card>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
   <RelatedLinks />
 </BaseLayout>
+
+<style>
+  .home-guides { margin-block: var(--space-8); }
+  .home-guides h2 { margin: 0 0 var(--space-2); font-size: 1.375rem; }
+  .home-guides__lede { margin: 0 0 var(--space-4); color: var(--text-dim); max-width: 60ch; }
+  .home-guides__grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .home-guides__grid :global(p) { margin: 0; }
+</style>
 
 <style>
   .tool-section {

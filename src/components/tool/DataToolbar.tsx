@@ -8,6 +8,7 @@ interface Props {
   onExport: () => void;
   onImport: () => void;
   onClear: () => void;
+  onDownloadTemplate: () => void;
 }
 
 function savedTime(value: string | null): string {
@@ -27,6 +28,7 @@ export default function DataToolbar({
   onExport,
   onImport,
   onClear,
+  onDownloadTemplate,
 }: Props) {
   return (
     <section className="data-toolbar" aria-labelledby="saved-data-title">
@@ -42,7 +44,10 @@ export default function DataToolbar({
           Export JSON backup
         </button>
         <button type="button" className="btn btn--ghost btn--small" onClick={onImport}>
-          Import JSON backup
+          Import JSON / CSV
+        </button>
+        <button type="button" className="btn btn--ghost btn--small" onClick={onDownloadTemplate}>
+          CSV template
         </button>
         <button type="button" className="btn btn--ghost btn--small" onClick={onClear} disabled={driverCount === 0}>
           Clear all driver data

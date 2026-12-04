@@ -1,0 +1,126 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumb from '../../components/ui/Breadcrumb.astro';
+import Card from '../../components/ui/Card.astro';
+import Prose from '../../components/content/Prose.astro';
+import { CANONICAL_ORIGIN } from '../../lib/site';
+
+const entries = await getCollection('tools', ({ data }) => !data.noindex);
+const rank = { A: 0, B: 1, C: 2 } as const;
+
+const CATEGORY_LABELS: Record<string, string> = {
+  calculator: 'Calculators',
+  guide: 'Guides',
+  faq: 'FAQ',
+  comparison: 'Comparisons',
+  template: 'Templates',
+  checklist: 'Checklists',
+};
+
+const groups = Object.entries(
+  entries.reduce<Record<string, typeof entries>>((acc, entry) => {
+    (acc[entry.data.category] ??= []).push(entry);
+    return acc;
+  }, {}),
+)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([category, items]) => ({
+    category,
+    label: CATEGORY_LABELS[category] ?? category,
+    items: items.sort((a, b) => {
+      const byIntent = rank[a.data.intentLevel] - rank[b.data.intentLevel];
+      return byIntent || a.data.title.localeCompare(b.data.title);
+    }),
+  }));
+
+const leadEntries = entries
+  .filter((entry) => entry.data.intentLevel === 'A')
+  .sort((a, b) => a.data.title.localeCompare(b.data.title))
+  .slice(0, 3);
+
+const path = '/tools/';
+const canonical = `${CANONICAL_ORIGIN}${path}`;
+const breadcrumb = [
+  { label: 'Home', href: '/' },
+  { label: 'Guides' },
+];
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'DQF guides and trackers',
+    description:
+      'Guides to FMCSA Part 391 driver qualification files, medical certificates, MVR pulls, and expiration tracking for small fleets.',
+    url: canonical,
+    inLanguage: 'en',
+  },
+];
+---
+
+<BaseLayout
+  title="DQF Guides — Driver Qualification File Requirements"
+  description="Guides to FMCSA Part 391 driver qualification files: which documents belong, how long each lasts, and how to track the next due date. Free, browser-only tracker."
+  path={path}
+  jsonLd={jsonLd}
+  pageType="website"
+  dataPage="tools"
+>
+  <div class="container">
+    <Prose>
+      <Breadcrumb items={breadcrumb} />
+      <h1>DQF guides</h1>
+      <p>
+        Short, practical guides to the driver qualification file: the documents that belong in it, the
+        dates that move, and the gaps that show up in a first audit. Every guide links to the free
+        tracker with a pre-set view.
+      </p>
+
+      {leadEntries.length > 0 && (
+        <section aria-labelledby="start-here">
+          <h2 id="start-here">Start here</h2>
+          <div class="vr-grid">
+            {leadEntries.map((entry) => (
+              <Card href={`/tools/${entry.id}/`} title={entry.data.title}>
+                <p>{entry.data.description}</p>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {groups.map((group) => (
+        <section aria-labelledby={`cat-${group.category}`}>
+          <h2 id={`cat-${group.category}`}>{group.label}</h2>
+          <div class="vr-grid">
+            {group.items.map((entry) => (
+              <Card href={`/tools/${entry.id}/`} title={entry.data.title}>
+                <p>{entry.data.description}</p>
+                <p class="vr-card-meta">{entry.data.tags.join(' · ')}</p>
+              </Card>
+            ))}
+          </div>
+        </section>
+      ))}
+    </Prose>
+  </div>
+</BaseLayout>
+
+<style>
+  .vr-grid {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    margin-bottom: var(--space-8);
+  }
+  .vr-grid :global(p) {
+    margin: 0;
+  }
+  .vr-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2) !important;
+    font-size: 0.8125rem;
+  }
+</style>

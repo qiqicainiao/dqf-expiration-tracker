@@ -5,3 +5,7 @@ https://www.dqfsuite.com/*  https://dqfsuite.com/:splat  301!
 /dqf-expiration-tracker  /  301!
 /dqf-expiration-tracker/  /  301!
 /dqf-expiration-tracker/*  /:splat  301!
+
+# F2: blog guide moved into the tools hub (2026-12-03)
+/blog/how-to-build-your-first-dqf  /tools/how-to-build-your-first-dqf/  301!
+/blog/how-to-build-your-first-dqf/  /tools/how-to-build-your-first-dqf/  301!

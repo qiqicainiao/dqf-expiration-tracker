@@ -5,12 +5,15 @@ import { addDays, formatDateOnly, isValidDateOnly, parseDateOnly, todayDateOnly 
 export type { DocType } from '../rules/dqf';
 
 export const SITE_ID = 'dqf-tracker' as const;
-export const SCHEMA_VERSION = 1 as const;
+export const SCHEMA_VERSION = 2 as const;
+
+/** Maximum audit log entries kept in the store (newest first). */
+export const AUDIT_LOG_LIMIT = 50 as const;
 
 export interface DocumentDates {
   uuid: string;
   timestamp: string;
-  schemaVersion: 1;
+  schemaVersion: typeof SCHEMA_VERSION;
   siteId: typeof SITE_ID;
   type: DocType;
   issuedOn?: string;
@@ -23,19 +26,46 @@ export interface DocumentDates {
 export interface DriverRecord {
   uuid: string;
   timestamp: string;
-  schemaVersion: 1;
+  schemaVersion: typeof SCHEMA_VERSION;
   siteId: typeof SITE_ID;
   label: string;
   isCdlDriver: boolean;
   documents: Partial<Record<DocType, DocumentDates>>;
 }
 
-export interface TrackerStoreV1 {
-  schemaVersion: 1;
+export type TrackedDateField =
+  | 'issuedOn'
+  | 'expiresOn'
+  | 'lastPulledOn'
+  | 'completedOn'
+  | 'verifiedOn';
+
+export type AuditLogKind = 'driver_added' | 'driver_removed' | 'dates_changed' | 'imported';
+
+export interface AuditLogChange {
+  docType: DocType;
+  field: TrackedDateField;
+  from: string | null;
+  to: string | null;
+}
+
+export interface AuditLogEntry {
+  uuid: string;
+  timestamp: string;
+  kind: AuditLogKind;
+  driverUuid?: string;
+  driverLabel?: string;
+  summary: string;
+  changes?: AuditLogChange[];
+}
+
+export interface TrackerStoreV2 {
+  schemaVersion: typeof SCHEMA_VERSION;
   siteId: typeof SITE_ID;
   updatedAt: string;
   rulesVersion: string;
   drivers: DriverRecord[];
+  auditLog: AuditLogEntry[];
   meta?: {
     lastSavedAt: string;
     source: 'manual' | 'url_prefill' | 'import';
@@ -84,12 +114,38 @@ export const DriverRecordSchema = z.object({
   }),
 });
 
+const nullableDateField = z
+  .string()
+  .nullable()
+  .refine(
+    (value) => value === null || isValidDateOnly(value),
+    'Enter a valid date in YYYY-MM-DD format.',
+  );
+
+export const AuditLogChangeSchema = z.object({
+  docType: z.enum(DOC_TYPES),
+  field: z.enum(['issuedOn', 'expiresOn', 'lastPulledOn', 'completedOn', 'verifiedOn']),
+  from: nullableDateField,
+  to: nullableDateField,
+});
+
+export const AuditLogEntrySchema = z.object({
+  uuid: z.string().min(1),
+  timestamp: z.string().min(1),
+  kind: z.enum(['driver_added', 'driver_removed', 'dates_changed', 'imported']),
+  driverUuid: z.string().min(1).optional(),
+  driverLabel: z.string().max(30).optional(),
+  summary: z.string().min(1).max(200),
+  changes: z.array(AuditLogChangeSchema).max(30).optional(),
+});
+
 export const TrackerStoreSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   siteId: z.literal(SITE_ID),
   updatedAt: z.string().min(1),
   rulesVersion: z.string().min(1),
   drivers: z.array(DriverRecordSchema).max(5, 'You can track up to 5 drivers.'),
+  auditLog: z.array(AuditLogEntrySchema).max(AUDIT_LOG_LIMIT),
   meta: z
     .object({
       lastSavedAt: z.string().min(1),
