@@ -1,5 +1,5 @@
 ---
-title: "What happens if a driver qualification file is incomplete?"
+title: "What Happens if a DQF Is Incomplete?"
 description: "What an incomplete driver qualification file means in an audit, which gaps matter most, and the order to rebuild a missing record."
 slug: "what-happens-if-a-dqf-is-incomplete"
 category: "audit"

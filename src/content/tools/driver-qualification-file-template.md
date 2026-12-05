@@ -1,5 +1,5 @@
 ---
-title: "Driver qualification file template: a reusable structure"
+title: "DQF Template: Reusable Structure"
 description: "A generic DQF template structure: application, MVR, road test, medical card, employment verification, and annual review, plus the evidence each section needs."
 slug: "driver-qualification-file-template"
 category: "template"

@@ -1,0 +1,37 @@
+{
+  "routes": [
+    {
+      "routePath": "/_bottrack/:path*",
+      "mountPath": "/_bottrack",
+      "method": "",
+      "module": [
+        "_bottrack/[[path]].js:onRequest"
+      ]
+    },
+    {
+      "routePath": "/bff/:path*",
+      "mountPath": "/bff",
+      "method": "",
+      "module": [
+        "bff/[[path]].js:onRequest"
+      ]
+    },
+    {
+      "routePath": "/manifests/:path*",
+      "mountPath": "/manifests",
+      "method": "",
+      "module": [
+        "manifests/[[path]].js:onRequest"
+      ]
+    },
+    {
+      "routePath": "/",
+      "mountPath": "/",
+      "method": "",
+      "middleware": [
+        "_middleware.js:onRequest"
+      ]
+    }
+  ],
+  "baseURL": "/"
+}

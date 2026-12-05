@@ -1,5 +1,5 @@
 ---
-title: "How long to keep DQF records: retention under 49 CFR 391.51"
+title: "DQF Record Retention: 49 CFR 391.51"
 description: "How long a driver qualification file must be kept under 49 CFR 391.51, when the clock starts after a driver leaves, and how to store DQF records electronically."
 slug: "how-long-to-keep-dqf-records"
 category: "guide"

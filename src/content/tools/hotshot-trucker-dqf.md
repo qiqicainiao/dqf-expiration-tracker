@@ -1,5 +1,5 @@
 ---
-title: "Hotshot trucker DQF: the file an owner-operator needs from day one"
+title: "Hotshot Trucker DQF: File Setup Guide"
 description: "A start-up DQF checklist for hotshot and expedited owner-operators, the gaps that show up in the first ninety days, and the dates to track from day one."
 slug: "hotshot-trucker-dqf"
 category: "guide"

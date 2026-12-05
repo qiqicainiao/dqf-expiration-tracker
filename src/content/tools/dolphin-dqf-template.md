@@ -1,5 +1,5 @@
 ---
-title: "Dolphin DQF template: printable fields and sections"
+title: "Dolphin DQF Template: Fields/Sections"
 description: "A vendor-neutral, printable DQF template: which sections to print, which fields belong on each page, and where expiration dates should be written."
 slug: "dolphin-dqf-template"
 category: "template"

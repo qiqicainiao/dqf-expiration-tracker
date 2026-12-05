@@ -1,5 +1,5 @@
 ---
-title: "FMCSA Part 391 DQF requirements: the documents and dates"
+title: "FMCSA Part 391 DQF: Documents and Dates"
 description: "A reference table of the Part 391 driver qualification file documents, their rule citations, and the recurring dates a small fleet has to track."
 slug: "fmcs-part-391-dqf-requirements"
 category: "guide"

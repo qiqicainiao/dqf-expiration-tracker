@@ -1,5 +1,5 @@
 ---
-title: "What are the DQF requirements for owner-operators?"
+title: "DQF Requirements for Owner-Operators"
 description: "What owner-operators and small fleets need in a first driver qualification file, who keeps it when leased, and how self-employed drivers stay current."
 slug: "dqf-requirements-for-owner-operators"
 category: "basics"

@@ -1,5 +1,5 @@
 ---
-title: "CDL medical renewal tracker: 30 and 60 day warnings"
+title: "CDL Medical Renewal Tracker: 30/60 Alert"
 description: "A CDL medical certificate renewal tracker: the printed expiration date, 30-day and 60-day warning windows, the fields to store, and the renewal steps."
 slug: "cdl-medical-renewal-tracker"
 category: "calculator"

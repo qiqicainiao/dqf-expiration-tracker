@@ -1,5 +1,5 @@
 ---
-title: "MVR every 12 months: the Part 391 annual pull rule"
+title: "MVR Every 12 Months: Part 391 Pull Rule"
 description: "How the annual MVR requirement under 49 CFR 391.25 works, when the twelve-month clock starts, how to cover multi-state licenses, and common dating errors."
 slug: "mvr-pull-every-12-months-rule"
 category: "guide"

@@ -1,5 +1,5 @@
 ---
-title: "What documents are required in a driver qualification file?"
+title: "Documents Required in a DQF"
 description: "The documents a driver qualification file must contain under 49 CFR Part 391, including the application, MVR, road test, medical card, and annual review."
 slug: "what-documents-are-required-in-a-dqf"
 category: "basics"

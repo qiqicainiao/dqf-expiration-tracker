@@ -1,5 +1,5 @@
 ---
-title: "What are the requirements for an electronic DQF?"
+title: "Requirements for an Electronic DQF"
 description: "How an electronic driver qualification file meets legibility, copy, access, backup, and retention rules under 49 CFR Part 391 and 390.31."
 slug: "dqf-electronic-records-requirements"
 category: "retention"

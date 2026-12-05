@@ -1,5 +1,5 @@
 ---
-title: "How should you track DQF expiration dates?"
+title: "How to Track DQF Expiration Dates"
 description: "A practical way to track medical card, MVR, and annual review dates, with 30/60-day warnings and records that hold up when someone checks the file."
 slug: "how-to-track-dqf-expiration-dates"
 category: "tracking"

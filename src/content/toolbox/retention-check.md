@@ -1,5 +1,5 @@
 ---
-title: "How long to keep DQF records: match each document to its retention period"
+title: "How Long to Keep DQF Records: Retention Periods"
 description: "Pick a document type to see a typical DQF retention period and the note to record. Self-check based on 49 CFR 391, not legal advice."
 slug: "retention-check"
 category: "guide"

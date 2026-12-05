@@ -1,5 +1,5 @@
 ---
-title: "Is the FMCSA medical requirement different for CDL drivers?"
+title: "Does FMCSA Medical Rule Differ for CDL?"
 description: "How medical certification differs for CDL and non-CDL drivers, how long the certificate lasts, and where the interstate and intrastate lines change the answer."
 slug: "is-the-fmcsa-medical-requirement-different-for-cdl"
 category: "faq"

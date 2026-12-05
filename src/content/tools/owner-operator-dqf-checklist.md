@@ -1,5 +1,5 @@
 ---
-title: "Owner-operator DQF checklist: 20 checks for setup and renewal"
+title: "Owner-Op DQF Checklist: Setup, Renewal"
 description: "A 20-item DQF checklist for owner-operators: what to collect before the first load and what to revisit at renewal, grouped by record type."
 slug: "owner-operator-dqf-checklist"
 category: "checklist"

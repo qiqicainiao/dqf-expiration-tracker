@@ -1,5 +1,5 @@
 ---
-title: "Owner-operator DQF checklist: find the missing file items"
+title: "Owner-Operator DQF Checklist: Find Missing Items"
 description: "Mark the documents you keep on file and get a missing-item list for a driver qualification file. Self-check only, not an FMCSA audit."
 slug: "dqf-checklist"
 category: "checklist"

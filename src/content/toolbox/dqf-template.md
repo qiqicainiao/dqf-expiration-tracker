@@ -1,5 +1,5 @@
 ---
-title: "Driver qualification file template: build a starter checklist"
+title: "Driver Qualification File Template: Starter Checklist"
 description: "Choose a driver or owner-operator profile and generate a DQF template checklist with the fields to collect. Self-check only, not FMCSA certification."
 slug: "dqf-template"
 category: "template"

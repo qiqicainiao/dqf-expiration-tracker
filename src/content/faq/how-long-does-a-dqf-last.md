@@ -1,5 +1,5 @@
 ---
-title: "How long does a driver qualification file last?"
+title: "How Long Does a DQF Last?"
 description: "How long a driver qualification file lasts under 49 CFR 391.51, what happens after a driver leaves, and how electronic DQF storage works."
 slug: "how-long-does-a-dqf-last"
 category: "retention"

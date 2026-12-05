@@ -1,5 +1,5 @@
 ---
-title: "How often must an MVR be pulled for a DQF?"
+title: "How Often Must an MVR Be Pulled for DQF?"
 description: "How often the annual MVR must be pulled under 49 CFR 391.25, when the 12-month clock starts, how multi-state records work, and what to keep."
 slug: "how-often-must-mvr-be-pulled"
 category: "mvr"

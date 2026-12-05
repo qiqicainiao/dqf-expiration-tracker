@@ -1,5 +1,5 @@
 ---
-title: "Free DQF tracker: what a no-cost tool can and cannot do"
+title: "Free DQF Tracker: Features and Limits"
 description: "What a free browser DQF tracker can and cannot do: the dates it stores, its limits, where your data stays, and how to export and re-check records."
 slug: "free-dqf-tracker"
 category: "calculator"

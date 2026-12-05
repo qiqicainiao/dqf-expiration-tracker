@@ -1,5 +1,5 @@
 ---
-title: "How to build your first DQF (Driver Qualification File)"
+title: "How to Build Your First DQF"
 description: "A step-by-step guide to the driver qualification file: which documents belong, how long each one lasts, common gaps, and how to track the next due date."
 slug: "how-to-build-your-first-dqf"
 category: "guide"

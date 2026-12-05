@@ -1,5 +1,5 @@
 ---
-title: "DQF expiration reminder: how to track due dates without a spreadsheet"
+title: "DQF Expiration Reminder: Track Due Dates"
 description: "How to keep medical, MVR, CDL, and annual review dates visible for up to five drivers using a browser-only tracker and a JSON backup habit."
 slug: "dqf-expiration-reminder-app"
 category: "guide"

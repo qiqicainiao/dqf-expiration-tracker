@@ -1,5 +1,5 @@
 ---
-title: "DQF expiration reminder: check three dates before they lapse"
+title: "DQF Expiration Reminder: Check Three Key Dates"
 description: "Enter the medical card, CDL and MVR review dates, then see which items are expired or due within your alert window. Local only, nothing stored."
 slug: "expiry-reminder"
 category: "calculator"

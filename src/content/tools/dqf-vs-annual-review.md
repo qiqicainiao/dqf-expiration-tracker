@@ -1,5 +1,5 @@
 ---
-title: "DQF vs annual review: two checks that look the same"
+title: "DQF vs Annual Review: How They Differ"
 description: "How a driver qualification file differs from the annual driving record review, where they overlap, and the order that makes a file check pass."
 slug: "dqf-vs-annual-review"
 category: "comparison"
