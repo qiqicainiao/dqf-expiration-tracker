@@ -14,6 +14,7 @@ intentLevel: "B"
 prefill:
   - { key: "doc_type", value: "cdl" }
   - { key: "bucket", value: "30" }
+prefillPath: "/calc/cdl/30/"
 noindex: false
 sources:
   - label: "49 CFR Part 391 date requirements"

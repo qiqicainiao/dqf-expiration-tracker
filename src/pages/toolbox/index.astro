@@ -1,0 +1,86 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumb from '../../components/ui/Breadcrumb.astro';
+import Card from '../../components/ui/Card.astro';
+import Prose from '../../components/content/Prose.astro';
+
+const STEP_ORDER = ['diagnose', 'calculate', 'compare', 'decide', 'deliver', 'revisit'] as const;
+const ICON_BY_STEP: Record<string, 'calculator' | 'guide' | 'comparison' | 'checklist' | 'faq' | 'doc'> = {
+  diagnose: 'checklist',
+  calculate: 'calculator',
+  compare: 'comparison',
+  decide: 'comparison',
+  deliver: 'doc',
+  revisit: 'guide',
+};
+
+const entries = await getCollection('toolbox', ({ data }) => !data.noindex);
+const tools = entries
+  .map((entry) => ({
+    href: `/toolbox/${entry.id}/`,
+    title: entry.data.title,
+    description: entry.data.description,
+    sceneStep: entry.data.sceneStep,
+    icon: ICON_BY_STEP[entry.data.sceneStep] ?? 'doc',
+  }))
+  .sort((a, b) => STEP_ORDER.indexOf(a.sceneStep as (typeof STEP_ORDER)[number]) - STEP_ORDER.indexOf(b.sceneStep as (typeof STEP_ORDER)[number]));
+
+const path = '/toolbox/';
+const breadcrumb = [
+  { label: 'Home', href: '/' },
+  { label: 'Toolbox' },
+];
+---
+
+<BaseLayout
+  title="DQF toolbox: expiry dates, missing items, retention and template | DQF Suite"
+  description="Four free DQF self-checks: expiry reminders, a missing-item checklist, retention lookups and a starter template. Nothing is stored."
+  path={path}
+  pageType="website"
+  headerVariant="standard"
+  footerVariant="standard"
+  dataPage="toolbox"
+>
+  <main id="main" class="vr-container">
+    <Prose>
+      <Breadcrumb items={breadcrumb} />
+      <h1>DQF toolbox</h1>
+      <p>Four connected self-checks for a driver qualification file: watch the dates, find missing items, look up retention, then build a starter template. Nothing is stored or uploaded.</p>
+
+      <section class="tb-hub" aria-labelledby="tb-hub-title">
+        <h2 id="tb-hub-title">Choose a tool</h2>
+        <div class="tb-hub__grid">
+          {tools.map((tool) => (
+            <Card href={tool.href} title={tool.title} icon={tool.icon} cta="Open →">
+              <p>{tool.description}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <p class="tb-hub__note">These tools are self-checks based on common 49 CFR 391 expectations. They are not an FMCSA audit, certification or legal opinion.</p>
+    </Prose>
+  </main>
+</BaseLayout>
+
+<style>
+  .tb-hub {
+    margin-block: var(--space-8);
+  }
+  .tb-hub h2 {
+    margin: 0 0 var(--space-4);
+  }
+  .tb-hub__grid {
+    display: grid;
+    gap: var(--space-6) var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
+  .tb-hub__grid :global(p) {
+    margin: 0;
+  }
+  .tb-hub__note {
+    font-size: var(--fs-sm);
+    color: var(--text-dim);
+  }
+</style>

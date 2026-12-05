@@ -12,6 +12,7 @@ interface Props {
   description: string;
   path: string;
   noindex?: boolean;
+  robots?: string;
   jsonLd?: Record<string, unknown>[];
   dataPage?: string;
   // F2-3: optional additions only; existing output stays unchanged when omitted.
@@ -30,6 +31,7 @@ const {
   description,
   path,
   noindex = false,
+  robots,
   jsonLd = [],
   dataPage = 'page',
   breadcrumb,
@@ -94,7 +96,7 @@ if (breadcrumb?.length) {
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    {noindex ? <meta name="robots" content="noindex,nofollow" /> : <meta name="robots" content="index,follow" />}
+    <meta name="robots" content={robots ?? (noindex ? 'noindex,nofollow' : 'index,follow')} />
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content="DQF Expiration Tracker" />
     <meta property="og:title" content={ogTitle} />

@@ -14,6 +14,7 @@ intentLevel: "B"
 prefill:
   - { key: "doc_type", value: "cdl" }
   - { key: "bucket", value: "overdue" }
+prefillPath: "/calc/cdl/overdue/"
 noindex: false
 sources:
   - label: "FMCSA driver qualification"

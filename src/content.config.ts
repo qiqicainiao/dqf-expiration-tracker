@@ -31,6 +31,7 @@ const toolSchema = ({ image }: any) =>
         }),
       )
       .default([]),
+    prefillPath: z.string().regex(/^\//).optional(),
     sources: z
       .array(
         z.object({
@@ -43,6 +44,16 @@ const toolSchema = ({ image }: any) =>
       )
       .default([]),
     noindex: z.boolean().default(false),
+  });
+
+// V2 /toolbox/: frozen scene tools. Reuse the long-tail schema and add the
+// four V2-TOOL-SCOPE fields. File name = slug = toolId.
+const toolboxSchema = ({ image }: any) =>
+  toolSchema({ image }).extend({
+    toolId: z.string().regex(/^[a-z0-9-]+$/),
+    sceneStep: z.enum(['diagnose', 'calculate', 'compare', 'decide', 'deliver', 'revisit']),
+    nextTool: z.string().regex(/^[a-z0-9-]+$/).nullable().default(null),
+    keywordEvidence: z.string().min(3),
   });
 
 const blogSchema = ({ image }: any) =>
@@ -89,6 +100,7 @@ const faqSchema = ({ image }: any) =>
         }),
       )
       .default([]),
+    prefillPath: z.string().regex(/^\//).optional(),
     sources: z
       .array(
         z.object({
@@ -115,5 +127,9 @@ export const collections = {
   faq: defineCollection({
     loader: glob({ pattern: '**/*.md', base: './src/content/faq' }),
     schema: faqSchema,
+  }),
+  toolbox: defineCollection({
+    loader: glob({ pattern: '**/*.md', base: './src/content/toolbox' }),
+    schema: toolboxSchema,
   }),
 };

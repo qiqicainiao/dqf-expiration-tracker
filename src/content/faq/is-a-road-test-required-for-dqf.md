@@ -20,6 +20,7 @@ authorName: "dqfsuite Team"
 prefill:
   - { key: "doc_type", value: "road" }
   - { key: "bucket", value: "30" }
+prefillPath: "/calc/road/30/"
 sources:
   - label: "49 CFR Part 391 (FMCSA)"
     url: "https://www.ecfr.gov/current/title-49/subtitle-B/chapter-III/subchapter-B/part-391"

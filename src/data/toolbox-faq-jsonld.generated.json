@@ -1,0 +1,79 @@
+{
+  "schema": "faq-page-jsonld.v1",
+  "source": "src/content/toolbox",
+  "generated_from": "visible markdown FAQ section",
+  "pages": {
+    "dqf-checklist": [
+      {
+        "name": "Is this checklist specific to owner-operators?",
+        "text": "It covers the common DQF items that owner-operators and small fleets keep. Larger carriers may add company-specific documents, and some operations have different requirements, so treat the list as a starting point rather than a complete legal inventory."
+      },
+      {
+        "name": "Does a missing item mean the driver is disqualified?",
+        "text": "No. A missing document is a recordkeeping gap that needs checking. Whether a driver is qualified depends on the actual requirements and the facts, not on this checklist's output."
+      },
+      {
+        "name": "Can I save the checklist result?",
+        "text": "No. The page does not write to storage and does not create an account. Copy the list into your own system if you need to keep it, and update the file itself as the source of truth."
+      },
+      {
+        "name": "Does this replace an FMCSA audit?",
+        "text": "No. It is a self-check based on common 49 CFR 391 expectations. It is not an audit, does not certify compliance and does not represent FMCSA guidance."
+      }
+    ],
+    "dqf-template": [
+      {
+        "name": "Is this template legal advice?",
+        "text": "No. It is a starter checklist of fields commonly collected in a DQF. It does not create a compliant file, does not replace the signed documents and does not provide legal advice."
+      },
+      {
+        "name": "Does the template differ for owner-operators?",
+        "text": "The core fields are the same, but an owner-operator may add lease and carrier relationships. The tool adds those sections when you choose the owner-operator profile, and you can remove anything that does not apply."
+      },
+      {
+        "name": "Can I edit the generated template?",
+        "text": "Yes. Copy it into your own document or spreadsheet and edit it freely. The page does not store the template, and it does not track whether you completed it."
+      },
+      {
+        "name": "Does this certify my file for FMCSA?",
+        "text": "No. It is a self-check based on common 49 CFR 391 expectations, not a certification, audit or legal opinion. Confirm the requirements with the current regulation and your own records."
+      }
+    ],
+    "expiry-reminder": [
+      {
+        "name": "Does this tool store my dates?",
+        "text": "No. The calculation runs in the browser and the page does not write to storage. Close the tab and the dates are gone, so keep your own records in whatever system your fleet already uses."
+      },
+      {
+        "name": "What alert window should I choose?",
+        "text": "Pick the window that matches how long a renewal takes in practice. Medical cards often need 60 days because appointments fill up, while an MVR review can be scheduled inside 30 days. The tool does not choose a legal window for you."
+      },
+      {
+        "name": "What happens if a date is already past?",
+        "text": "The item is marked expired and moved to the top of the list. That is a prompt to check the record and renew, not a determination that the driver is disqualified; the actual rules depend on the document and the operation."
+      },
+      {
+        "name": "Does this guarantee FMCSA compliance?",
+        "text": "No. It is a self-check based on common 49 CFR 391 requirements, not a certification, audit or legal opinion. Confirm every requirement with the current regulation and your own file."
+      }
+    ],
+    "retention-check": [
+      {
+        "name": "Is it always three years?",
+        "text": "Three years is common for several DQF items, but not every document uses the same trigger or period. Check the document type and the event that starts the clock, then confirm against the current regulation before purging."
+      },
+      {
+        "name": "When does the retention clock start?",
+        "text": "It usually starts when employment ends or when a review is completed, depending on the document. The tool states the condition next to each period so you can record the right date instead of relying on memory."
+      },
+      {
+        "name": "Can I destroy records after the period?",
+        "text": "Only after you confirm the current rule, any legal hold and your company policy. This page gives a planning estimate, not a destruction authorisation, and a pending claim or investigation can change what you may delete."
+      },
+      {
+        "name": "Does this page replace the regulation?",
+        "text": "No. It summarises common expectations for a quick self-check. The regulation and your company policy are the authority, and this page does not provide legal advice."
+      }
+    ]
+  }
+}

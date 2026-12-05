@@ -1,0 +1,25 @@
+---
+// DQF template builder by subject type.
+---
+
+<section class="tb-tool" data-tb-tool="dqf-template">
+  <h2>Build a DQF template</h2>
+  <p class="tb-lead">Choose the subject type to generate a starter list of fields. Copy it into your own system.</p>
+
+  <div class="tb-field">
+    <label for="dt-subject">File subject</label>
+    <select id="dt-subject" name="subject-type">
+      <option value="driver">Company driver</option>
+      <option value="owner">Owner-operator</option>
+    </select>
+  </div>
+
+  <div class="tb-actions">
+    <button type="button" class="tb-btn" data-action="build">Generate the template</button>
+    <button type="button" class="tb-btn tb-btn--ghost" data-action="copy" hidden>Copy template</button>
+  </div>
+
+  <div class="tb-out" id="dt-result" aria-live="polite">
+    <p>Choose a subject type, then generate. The template is a starting checklist, not a legal document.</p>
+  </div>
+</section>

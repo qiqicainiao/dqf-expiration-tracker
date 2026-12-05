@@ -38,6 +38,35 @@
   --font-serif: ui-serif, Georgia, "Times New Roman", serif;
 }
 
+/* === V2 global aliases: shared UI also works outside .vr-ui === */
+:root {
+  --brand: var(--green);
+  --brand-strong: var(--manila-deep);
+  --brand-weak: var(--manila);
+  --bg: var(--paper);
+  --surface: var(--paper-raised);
+  --surface-2: #efe8db;
+  --text: var(--ink);
+  --text-dim: var(--ink-muted);
+  --border: var(--line);
+  --ok: var(--green);
+  --warn: var(--amber);
+  --danger: var(--stamp-red);
+  --space-12: 48px;
+  --radius-lg: 16px;
+  --fs-xs: var(--text-xs);
+  --fs-sm: var(--text-sm);
+  --fs-base: var(--text-base);
+  --fs-lg: var(--text-lg);
+  --fs-xl: var(--text-xl);
+  --fs-2xl: var(--text-2xl);
+  --fs-3xl: var(--text-3xl);
+  --shadow-1: var(--shadow-card);
+  --shadow-2: var(--shadow-card);
+  --measure: 68ch;
+  --container: 1080px;
+}
+
 /* === Account UI theme override === dqf-expiration-tracker 马尼拉纸复古 */
 :root {
   --auth-primary:       var(--green);             /* #2f6b4f 墨绿印章 */
@@ -81,4 +110,18 @@
 
   color: var(--text);
   font-family: var(--font-sans);
+}
+
+/* F-08 page container for hub and long-tail pages. */
+.vr-container {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .vr-container {
+    padding-inline: var(--space-6);
+  }
 }

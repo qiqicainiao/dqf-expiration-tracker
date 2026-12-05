@@ -1,0 +1,32 @@
+---
+// Retention lookup for common DQF document types.
+const TYPES = [
+  { id: 'dqf', label: 'Driver qualification file' },
+  { id: 'medical', label: 'Medical examiner\u2019s certificate' },
+  { id: 'mvr', label: 'MVR and annual review' },
+  { id: 'roadtest', label: 'Road test certificate' },
+  { id: 'application', label: 'Application for employment' },
+];
+---
+
+<section class="tb-tool" data-tb-tool="retention-check">
+  <h2>Look up a retention period</h2>
+  <p class="tb-lead">Choose a document type to see a typical period and the event that starts the clock.</p>
+
+  <div class="tb-field">
+    <label for="rc-type">Document type</label>
+    <select id="rc-type" name="document-type">
+      {TYPES.map((type) => (
+        <option value={type.id}>{type.label}</option>
+      ))}
+    </select>
+  </div>
+
+  <div class="tb-actions">
+    <button type="button" class="tb-btn" data-action="lookup">Show the period</button>
+  </div>
+
+  <div class="tb-out" id="rc-result" aria-live="polite">
+    <p>Choose a document type, then look up the period. Confirm the current rule before deleting anything.</p>
+  </div>
+</section>

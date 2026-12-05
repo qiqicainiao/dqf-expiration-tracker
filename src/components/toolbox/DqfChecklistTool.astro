@@ -1,0 +1,36 @@
+---
+// DQF missing-item checklist.
+const ITEMS = [
+  { id: 'application', label: 'Signed employment application with date' },
+  { id: 'mvr', label: 'Motor vehicle record, current for the review cycle' },
+  { id: 'medical', label: 'Medical examiner\u2019s certificate on file' },
+  { id: 'licence', label: 'Copy of the commercial driver\u2019s licence' },
+  { id: 'roadtest', label: 'Road test certificate or documented equivalent' },
+  { id: 'annual', label: 'Dated annual review note' },
+  { id: 'history', label: 'Employment history covering the required period' },
+  { id: 'signature', label: 'Driver signature on the required forms' },
+];
+---
+
+<section class="tb-tool" data-tb-tool="dqf-checklist">
+  <h2>Find missing DQF items</h2>
+  <p class="tb-lead">Mark the documents you keep on file. The output lists what is missing, not whether the file is legally sufficient.</p>
+
+  <fieldset class="tb-group">
+    <legend>Documents on file</legend>
+    {ITEMS.map((item) => (
+      <label class="tb-check">
+        <input type="checkbox" data-dqf-item={item.id} />
+        <span>{item.label}</span>
+      </label>
+    ))}
+  </fieldset>
+
+  <div class="tb-actions">
+    <button type="button" class="tb-btn" data-action="check">List missing items</button>
+  </div>
+
+  <div class="tb-out" id="dq-result" aria-live="polite">
+    <p>Mark the documents you have, then list the gaps. Self-check only.</p>
+  </div>
+</section>

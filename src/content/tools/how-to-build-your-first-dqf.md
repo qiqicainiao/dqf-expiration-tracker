@@ -14,6 +14,7 @@ intentLevel: "A"
 prefill:
   - { key: "doc_type", value: "medical" }
   - { key: "bucket", value: "overdue" }
+prefillPath: "/calc/medical/overdue/"
 noindex: false
 sources:
   - label: "49 CFR Part 391 (FMCSA)"

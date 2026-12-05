@@ -14,6 +14,7 @@ intentLevel: "C"
 prefill:
   - { key: "doc_type", value: "medical" }
   - { key: "bucket", value: "60" }
+prefillPath: "/calc/medical/60/"
 noindex: false
 sources:
   - label: "eCFR Title 49, Part 391"

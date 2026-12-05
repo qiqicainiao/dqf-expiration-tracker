@@ -2,6 +2,7 @@
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Breadcrumb from '../../components/ui/Breadcrumb.astro';
+import Button from '../../components/ui/Button.astro';
 import Card from '../../components/ui/Card.astro';
 import Prose from '../../components/content/Prose.astro';
 import CiteBlock from '../../components/ui/CiteBlock.astro';
@@ -27,10 +28,7 @@ const { title, description, datePublished, dateModified, authorName, prefill, ta
 
 const path = `/tools/${entry.id}/`;
 const canonical = `${CANONICAL_ORIGIN}${path}`;
-const prefillQuery = prefill
-  .map((item) => `${encodeURIComponent(item.key)}=${encodeURIComponent(item.value)}`)
-  .join('&');
-const ctaHref = prefillQuery ? `/?${prefillQuery}` : '/';
+const ctaHref = entry.data.prefillPath ?? '/';
 
 const breadcrumb = [
   { label: 'Home', href: '/' },
@@ -93,7 +91,7 @@ if (faqItems.length) {
   authorName={authorName}
   dataPage="tools"
 >
-  <div class="container">
+  <div class="vr-container">
     <Prose narrow>
       <Breadcrumb items={breadcrumb} />
       <h1>{title}</h1>
@@ -104,7 +102,7 @@ if (faqItems.length) {
           Open the tracker with this view pre-set, then enter your own dates. Nothing is saved until
           you choose to save it.
         </p>
-        <a class="vr-cta__link" href={ctaHref}>Track your own DQF dates →</a>
+        <Button href={ctaHref}>Track your own DQF dates →</Button>
       </aside>
 
       {sources.map((s) => (
@@ -136,7 +134,7 @@ if (faqItems.length) {
         <h2 id="related-guides-title">Related guides</h2>
         <div class="related-guides__grid">
           {relatedA.map((entry) => (
-            <Card href={`/tools/${entry.id}/`} title={entry.data.title}>
+            <Card href={`/tools/${entry.id}/`} title={entry.data.title} icon="guide" cta="Read →">
               <p>{entry.data.description}</p>
             </Card>
           ))}
@@ -148,14 +146,15 @@ if (faqItems.length) {
 
 <style>
   .related-guides { margin-block: var(--space-8); }
-  .related-guides h2 { margin: 0 0 var(--space-4); font-size: 1.25rem; }
-  .related-guides__grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .related-guides h2 { margin: 0 0 var(--space-4); font-size: var(--fs-xl); }
+  .related-guides__grid { display: grid; gap: var(--space-6) var(--space-4); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
   .related-guides__grid :global(p) { margin: 0; }
 </style>
 
 <style>
   .vr-cta {
     display: grid;
+    justify-items: start;
     gap: var(--space-2);
     margin: 0 0 var(--space-6);
     padding: var(--space-4);
@@ -163,13 +162,9 @@ if (faqItems.length) {
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
   }
-  .vr-cta__text {
+  .vr-cta .vr-cta__text {
     margin: 0;
-    color: var(--text-dim);
-  }
-  .vr-cta__link {
-    font-weight: 600;
-    color: var(--brand);
+    color: var(--text);
   }
   .vr-meta {
     display: flex;
@@ -178,7 +173,7 @@ if (faqItems.length) {
     margin-top: var(--space-8);
     padding-top: var(--space-4);
     border-top: 1px solid var(--border);
-    font-size: 0.875rem;
+    font-size: var(--fs-sm);
   }
   .note {
     margin-top: var(--space-4);

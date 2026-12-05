@@ -84,8 +84,24 @@ const PREFILL_BUCKET_LABELS: Record<string, string> = {
   overdue: 'already overdue',
 };
 
-function buildPrefillNote(search: string): string {
+/** V2：静态预填页（pathname）优先于 ?query。 */
+function mergedPrefillParams(search: string): URLSearchParams {
   const params = new URLSearchParams(search);
+  if (typeof document === 'undefined') return params;
+  try {
+    const el = document.getElementById('vr-prefill-data');
+    const pathPrefill = el ? JSON.parse(el.textContent || '{}') : {};
+    Object.keys(pathPrefill).forEach((key) => {
+      if (pathPrefill[key] != null && pathPrefill[key] !== '') params.set(key, String(pathPrefill[key]));
+    });
+  } catch {
+    /* 预填数据损坏时静默降级为 query */
+  }
+  return params;
+}
+
+function buildPrefillNote(search: string): string {
+  const params = mergedPrefillParams(search);
   const docType = (params.get('doc_type') ?? '').toLowerCase();
   const bucket = (params.get('bucket') ?? '').toLowerCase();
   const docLabel = PREFILL_DOC_TYPE_LABELS[docType];
@@ -100,7 +116,7 @@ function buildPrefillNote(search: string): string {
 }
 
 function buildPrefillDriver(search: string): PrefillResult {
-  const params = new URLSearchParams(search);
+  const params = mergedPrefillParams(search);
   const now = new Date().toISOString();
   const documents: Partial<Record<DocType, DocumentDates>> = {};
   let invalidCount = 0;

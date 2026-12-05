@@ -14,6 +14,7 @@ intentLevel: "C"
 prefill:
   - { key: "doc_type", value: "medical" }
   - { key: "bucket", value: "overdue" }
+prefillPath: "/calc/medical/overdue/"
 noindex: false
 sources:
   - label: "eCFR Title 49, Part 391"

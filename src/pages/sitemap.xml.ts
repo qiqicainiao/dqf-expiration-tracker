@@ -11,10 +11,12 @@ export const GET: APIRoute = async ({ site }) => {
   const tools = await getCollection('tools', ({ data }) => !data.noindex);
   const blog = await getCollection('blog', ({ data }) => !data.noindex);
   const faq = await getCollection('faq', ({ data }) => !data.noindex);
+  const toolbox = await getCollection('toolbox', ({ data }) => !data.noindex);
 
   const staticPages = [
     { path: '/', lastmod: buildDate },
     { path: '/tools/', lastmod: buildDate },
+    { path: '/toolbox/', lastmod: buildDate },
     { path: '/faq/', lastmod: buildDate },
     { path: '/privacy/', lastmod: '2026-11-13' },
     { path: '/terms/', lastmod: '2026-11-13' },
@@ -33,6 +35,10 @@ export const GET: APIRoute = async ({ site }) => {
     })),
     ...faq.map((entry) => ({
       path: `/faq/${entry.id}/`,
+      lastmod: (entry.data.dateModified ?? entry.data.datePublished ?? new Date(buildDate)).toISOString().slice(0, 10),
+    })),
+    ...toolbox.map((entry) => ({
+      path: `/toolbox/${entry.id}/`,
       lastmod: (entry.data.dateModified ?? entry.data.datePublished ?? new Date(buildDate)).toISOString().slice(0, 10),
     })),
   ];

@@ -14,6 +14,7 @@ intentLevel: "A"
 prefill:
   - { key: "doc_type", value: "mvr" }
   - { key: "bucket", value: "30" }
+prefillPath: "/calc/mvr/30/"
 noindex: false
 sources:
   - label: "eCFR Title 49, Part 391"

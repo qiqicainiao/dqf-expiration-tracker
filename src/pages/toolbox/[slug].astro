@@ -1,0 +1,276 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumb from '../../components/ui/Breadcrumb.astro';
+import Card from '../../components/ui/Card.astro';
+import Prose from '../../components/content/Prose.astro';
+import ExpiryReminderTool from '../../components/toolbox/ExpiryReminderTool.astro';
+import DqfChecklistTool from '../../components/toolbox/DqfChecklistTool.astro';
+import RetentionCheckTool from '../../components/toolbox/RetentionCheckTool.astro';
+import DqfTemplateTool from '../../components/toolbox/DqfTemplateTool.astro';
+import toolboxFaq from '../../data/toolbox-faq-jsonld.generated.json';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('toolbox', ({ data }) => !data.noindex);
+  return entries.map((entry) => {
+    if (entry.data.slug !== entry.id) {
+      throw new Error(`[toolbox] slug mismatch: "${entry.id}.md" declares slug "${entry.data.slug}"`);
+    }
+    if (entry.data.toolId !== entry.id) {
+      throw new Error(`[toolbox] toolId mismatch: "${entry.id}.md" declares toolId "${entry.data.toolId}"`);
+    }
+    return { params: { slug: entry.id }, props: { entry } };
+  });
+}
+
+const TOOL_COMPONENTS: Record<string, any> = {
+  'expiry-reminder': ExpiryReminderTool,
+  'dqf-checklist': DqfChecklistTool,
+  'retention-check': RetentionCheckTool,
+  'dqf-template': DqfTemplateTool,
+};
+
+const ICON_BY_STEP: Record<string, 'calculator' | 'guide' | 'comparison' | 'checklist' | 'faq' | 'doc'> = {
+  diagnose: 'checklist',
+  calculate: 'calculator',
+  compare: 'comparison',
+  decide: 'comparison',
+  deliver: 'doc',
+  revisit: 'guide',
+};
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const allEntries = await getCollection('toolbox', ({ data }) => !data.noindex);
+const { title, description, nextTool, sources } = entry.data;
+const Tool = TOOL_COMPONENTS[entry.id];
+
+if (!Tool) throw new Error(`[toolbox] no local component registered for "${entry.id}"`);
+
+const nextEntry = nextTool ? allEntries.find((item) => item.id === nextTool) : undefined;
+const path = `/toolbox/${entry.id}/`;
+const breadcrumb = [
+  { label: 'Home', href: '/' },
+  { label: 'Toolbox', href: '/toolbox/' },
+  { label: title },
+];
+
+const faqItems: { name: string; text: string }[] =
+  (toolboxFaq.pages as Record<string, { name: string; text: string }[]>)[entry.id] || [];
+const jsonLd: Record<string, unknown>[] = [];
+if (faqItems.length) {
+  jsonLd.push({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqItems.map((item) => ({
+      '@type': 'Question',
+      name: item.name,
+      acceptedAnswer: { '@type': 'Answer', text: item.text },
+    })),
+  });
+}
+---
+
+<BaseLayout
+  title={`${title} | DQF Suite`}
+  description={description}
+  path={path}
+  jsonLd={jsonLd}
+  pageType="tool"
+  headerVariant="standard"
+  footerVariant="standard"
+  dataPage="toolbox"
+  citations={sources.map((source) => ({ label: source.label, url: source.url }))}
+>
+  <main id="main" class="vr-container">
+    <Prose>
+      <Breadcrumb items={breadcrumb} />
+      <h1>{title}</h1>
+      <p>{description}</p>
+
+      <aside class="tb-disclaimer">
+        Self-check based on common 49 CFR 391 expectations. It is not an FMCSA audit or certification, and the dates
+        you enter are not stored.
+      </aside>
+
+      <Tool />
+
+      <Content />
+
+      {nextEntry && (
+        <section class="tb-next" aria-labelledby="tb-next-title">
+          <h2 id="tb-next-title">Next step</h2>
+          <Card
+            href={`/toolbox/${nextEntry.id}/`}
+            title={nextEntry.data.title}
+            icon={ICON_BY_STEP[nextEntry.data.sceneStep] ?? 'doc'}
+            cta="Continue →"
+          >
+            <p>{nextEntry.data.description}</p>
+          </Card>
+        </section>
+      )}
+
+      <p class="tb-back"><a href="/toolbox/">← Back to the toolbox</a></p>
+    </Prose>
+  </main>
+</BaseLayout>
+
+<script>
+  import '../../scripts/toolbox';
+</script>
+
+<style is:global>
+  .tb-disclaimer {
+    margin-block: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--warn);
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-sm);
+  }
+  .tb-tool {
+    display: grid;
+    gap: var(--space-4);
+    margin-block: var(--space-8);
+    padding: var(--space-6);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .tb-tool h2 {
+    margin: 0;
+    font-size: var(--fs-xl);
+  }
+  .tb-lead {
+    margin: 0;
+    color: var(--text-dim);
+  }
+  .tb-field {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .tb-field label {
+    font-weight: 600;
+  }
+  .tb-grid2 {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+  .tb-tool input[type='date'],
+  .tb-tool select,
+  .tb-tool textarea {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font: inherit;
+  }
+  .tb-group {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  .tb-group legend {
+    padding-inline: var(--space-2);
+    font-weight: 600;
+  }
+  .tb-check {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    line-height: 1.5;
+  }
+  .tb-check input {
+    margin-top: 0.2em;
+  }
+  .tb-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  .tb-btn {
+    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
+    color: var(--surface);
+    background: var(--brand);
+    border: 1px solid var(--brand);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tb-btn:hover {
+    background: var(--brand-strong);
+    border-color: var(--brand-strong);
+  }
+  .tb-btn:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+  .tb-btn--ghost {
+    color: var(--brand);
+    background: transparent;
+  }
+  .tb-out {
+    display: grid;
+    gap: var(--space-2);
+    overflow-x: auto;
+    padding: var(--space-4);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    line-height: 1.6;
+  }
+  .tb-out :global(p) {
+    margin: 0;
+  }
+  .tb-out :global(.tb-score) {
+    font-weight: 700;
+  }
+  .tb-out :global(.tb-out__title) {
+    margin-top: var(--space-2);
+    font-weight: 600;
+  }
+  .tb-out :global(.tb-note) {
+    color: var(--text-dim);
+    font-size: var(--fs-sm);
+  }
+  .tb-out :global(ul) {
+    margin: 0;
+    padding-left: var(--space-6);
+  }
+  .tb-out :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+  }
+  .tb-out :global(th),
+  .tb-out :global(td) {
+    padding: var(--space-2);
+    border: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .tb-next {
+    margin-block: var(--space-8) var(--space-4);
+  }
+  .tb-next h2 {
+    margin: 0 0 var(--space-3);
+  }
+  .tb-next :global(p) {
+    margin: 0;
+  }
+  .tb-back {
+    margin-top: var(--space-6);
+    font-size: var(--fs-sm);
+  }
+</style>

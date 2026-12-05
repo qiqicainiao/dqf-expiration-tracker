@@ -10,7 +10,8 @@
     "preview": "astro preview",
     "design:lint": "node scripts/design-lint.mjs",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "verify:paths": "node ../scripts/verify-static-paths.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.8",
