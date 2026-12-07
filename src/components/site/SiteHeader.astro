@@ -132,12 +132,23 @@ const links = [
     gap: var(--space-2);
   }
 
-  @media (max-width: 640px) {
+  /* ≤900px：brand 与 account-slot 固定在第一行两端，导航换到第二行全宽，
+     避免导航换行时 account-slot 被挤到 header 中下部（2026-12-07 用户截图）。 */
+  @media (max-width: 900px) {
     .header-inner {
-      align-items: flex-start;
-      flex-direction: column;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      row-gap: var(--space-2);
     }
 
+    .brand { order: 1; }
+    .account-slot { order: 2; }
+    .header-inner > nav { order: 3; flex-basis: 100%; }
+  }
+
+  @media (max-width: 640px) {
     .nav-list {
       margin-inline: calc(-1 * var(--space-3));
     }
