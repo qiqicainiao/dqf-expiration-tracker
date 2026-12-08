@@ -92,6 +92,7 @@ const organizationJsonLd = {
 
 <BaseLayout title={title} description={description} path={path} robots={calcMode ? 'noindex, follow' : undefined} jsonLd={[appJsonLd, faqJsonLd, breadcrumbJsonLd, organizationJsonLd]} dataPage="tool">
   <Hero />
+  <div id="paywall" hidden></div>
   <StaticSampleCard />
 
   <section class="section tool-section" aria-labelledby="start-title">

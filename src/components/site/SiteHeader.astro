@@ -153,4 +153,18 @@ const links = [
       margin-inline: calc(-1 * var(--space-3));
     }
   }
+
+  /* ≤480px：登录态邮箱文字(.account-who)会把 account-slot 撑宽，把槽位挤到 brand 下一行
+     （2026-12-07 probe 实测 dqf @360/@390 登录态 slotCy 偏离 brand）。
+     覆盖 320~440 全部手机宽度：窄屏隐藏邮箱，只留 Sign out / PRO 徽标入口。
+     account-who 由 account.js 运行时注入，无 scoped 属性，必须 :global 才能命中；
+     用 #account-slot .account-who 提高特异性，压过后加载的 account-ui.css。 */
+  @media (max-width: 480px) {
+    :global(#account-slot .account-who) { display: none; }
+    /* 品牌区先参与首行收缩，文字在自身区域内换行；徽标与 Sign out 保持可见。 */
+    .header-inner { column-gap: var(--space-2); }
+    .brand { flex: 1 1 0; min-width: 0; line-height: 1.25; }
+    .brand > span { min-width: 0; }
+    .account-slot { flex: 0 0 auto; }
+  }
 </style>

@@ -502,6 +502,19 @@
   font-size: var(--text-xs);
 }
 
+/* 修复：.btn--ghost 默认文字色是 --ink，而 fleet-summary 背景同为 --ink，
+   Copy list 按钮在默认状态下文字与背景同色（不可见），只有悬停变浅底才看得到。
+   此处把深色容器内的 ghost 按钮改为浅色文字/边框，悬停时再换回深色文字。 */
+.fleet-summary .btn--ghost {
+  color: var(--paper-raised);
+  border-color: var(--manila);
+}
+
+.fleet-summary .btn--ghost:hover {
+  color: var(--ink);
+  border-color: var(--ink-muted);
+}
+
 .fleet-list {
   display: grid;
   gap: var(--space-2);

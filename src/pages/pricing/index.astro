@@ -66,7 +66,7 @@ const jsonLd = [
             ))}
           </tbody>
         </table>
-        <p>Prices are in USD, catalog version {pricingManifest.version}. Payments are handled by Creem, which acts as merchant of record and issues invoices.</p>
+        <p>Prices are in USD, catalog version {pricingManifest.version}. Payments are handled by Creem, which acts as merchant of record and issues invoices. Monthly and yearly plans renew automatically until cancelled; you can cancel any time in the Creem customer portal.</p>
         <noscript><p>Price list (catalog v{pricingManifest.version}): Free — no daily limit during launch. {publishedPlans.map((p) => `${p.name} ${money(p)}${intervalLabel(p.billing_interval)}`).join(' · ')}. Prices in USD; paid plans are billed through Creem.</p></noscript>
       </section>
     </div>

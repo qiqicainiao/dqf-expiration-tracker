@@ -180,6 +180,47 @@ export default function TrackerApp() {
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
   const [savedRulesVersion, setSavedRulesVersion] = useState<string | null>(null);
 
+  // S33（决策 15 的开卖前置）：P07 的 gate=before_compute 必须在算之前生效。
+  // 本站计算全在前端，所以先问服务端 /check；放行才置 computeGateOk，两个计算 memo
+  // 在放行前直接返回空 —— 不能"先算出来再藏起来"，那等于 gate 没接。
+  // 403 由 S25 已落的 paywall-403.js 画付费墙（两个错误码分开），这里不改 UI。
+  const [computeGateOk, setComputeGateOk] = useState(false);
+  // 会话标识（S34）：同一标签页内不变（刷新不换），关掉标签页就换新的。
+  // 服务端拿它做额度去重 —— 没有它，一次刷新会被算成"又算了一次"，
+  // P07 免费 3 次/天刷两下就没了。存 sessionStorage 而非 localStorage：
+  // 跨标签页共享一个"会话"没有业务含义，还会让两窗口互相吃掉对方的额度。
+  const sessionId = useMemo(() => {
+    try {
+      const key = 'dqf:sess';
+      let v = window.sessionStorage.getItem(key);
+      if (!v) {
+        v = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+        window.sessionStorage.setItem(key, v);
+      }
+      return v;
+    } catch {
+      return '';
+    }
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    if (typeof fetch !== 'function') return () => { alive = false; };
+    fetch(`/bff/${SITE_ID}/check`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(sessionId ? { 'X-Session-Id': sessionId } : {}),
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify({ site_id: SITE_ID }),
+    }).then((resp) => {
+      if (alive && resp.ok) setComputeGateOk(true);
+    }).catch(() => {
+      // 网络错/403 都保持未放行；403 的具体文案由 paywall-403.js 负责。
+    });
+    return () => { alive = false; };
+  }, [sessionId]);
+
   const driversRef = useRef<DriverRecord[]>([]);
   const draftRef = useRef<DriverRecord | null>(null);
   const auditLogRef = useRef<AuditLogEntry[]>([]);
@@ -480,17 +521,17 @@ export default function TrackerApp() {
 
   const driverResults = useMemo(() => {
     const map = new Map<string, ReturnType<typeof computeDriverExpiries>>();
-    if (!today) return map;
+    if (!computeGateOk || !today) return map;
     for (const driver of drivers) {
       map.set(driver.uuid, computeDriverExpiries(driver, today));
     }
     return map;
-  }, [drivers, today]);
+  }, [drivers, today, computeGateOk]);
 
   const draftResults = useMemo(() => {
-    if (!draft || !today) return [];
+    if (!computeGateOk || !draft || !today) return [];
     return computeDriverExpiries(draft, today);
-  }, [draft, today]);
+  }, [draft, today, computeGateOk]);
 
   const totalSlots = drivers.length + (draft ? 1 : 0);
   const atLimit = totalSlots >= siteConfig.MAX_DRIVERS;

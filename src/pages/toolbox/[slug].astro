@@ -82,7 +82,7 @@ if (faqItems.length) {
   dataPage="toolbox"
   citations={sources.map((source) => ({ label: source.label, url: source.url }))}
 >
-  <main id="main" class="vr-container">
+  <div class="vr-container">
     <Prose>
       <Breadcrumb items={breadcrumb} />
       <h1>{title}</h1>
@@ -113,7 +113,7 @@ if (faqItems.length) {
 
       <p class="tb-back"><a href="/toolbox/">← Back to the toolbox</a></p>
     </Prose>
-  </main>
+  </div>
 </BaseLayout>
 
 <script>
