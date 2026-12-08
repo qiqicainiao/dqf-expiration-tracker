@@ -1,0 +1,39 @@
+{
+    "version": 1,
+    "plans": [
+        {
+            "plan_code": "dqf_pro_monthly",
+            "name": "Pro Monthly",
+            "tier": "pro",
+            "price_minor": 1200,
+            "minor_unit": 2,
+            "currency": "usd",
+            "billing_interval": "month",
+            "sellable": true,
+            "copy_key": ""
+        },
+        {
+            "plan_code": "dqf_pro_yearly",
+            "name": "Pro Yearly",
+            "tier": "pro",
+            "price_minor": 9000,
+            "minor_unit": 2,
+            "currency": "usd",
+            "billing_interval": "year",
+            "sellable": true,
+            "copy_key": ""
+        }
+    ],
+    "copy": {
+        "en": []
+    },
+    "copy_missing": [
+        "dqf_pro_monthly",
+        "dqf_pro_yearly"
+    ],
+    "site_id": "dqf-tracker",
+    "lang": "en",
+    "generated_at": "2026-12-08T08:21:23+00:00",
+    "source_hash": "3c679402b0d0325775c7bf03d15e910990d7af9ad350dcd123f60e8baefc8fd5",
+    "source": "db"
+}
