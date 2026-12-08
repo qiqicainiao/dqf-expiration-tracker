@@ -63,14 +63,14 @@ const jsonLd = [
         <table aria-label="Published price list">
           <thead><tr><th>Plan</th><th>Price</th></tr></thead>
           <tbody>
-            <tr><td>Free — 3 lookups per day (unlimited during launch)</td><td>{money({ price_minor: 0, minor_unit: 2 })}</td></tr>
+            <tr><td>Free — no daily limit during launch</td><td>Free</td></tr>
             {publishedPlans.map((p) => (
               <tr><td>{p.name}</td><td>{money(p)}{intervalLabel(p.billing_interval)}</td></tr>
             ))}
           </tbody>
         </table>
         <p>Prices are in USD, catalog version {pricingManifest.version}. Payments are handled by Creem; no charge happens before checkout opens.</p>
-        <noscript><p>Price list (catalog v{pricingManifest.version}): Free — 3 lookups per day (unlimited during launch). {publishedPlans.map((p) => `${p.name} ${money(p)}${intervalLabel(p.billing_interval)}`).join(' · ')}. Prices in USD; nothing is charged until checkout opens.</p></noscript>
+        <noscript><p>Price list (catalog v{pricingManifest.version}): Free — no daily limit during launch. {publishedPlans.map((p) => `${p.name} ${money(p)}${intervalLabel(p.billing_interval)}`).join(' · ')}. Prices in USD; nothing is charged until checkout opens.</p></noscript>
       </section>
     </div>
   </section>

@@ -1,5 +1,5 @@
 {
-    "version": 1,
+    "version": 2,
     "plans": [
         {
             "plan_code": "dqf_pro_monthly",
@@ -33,7 +33,7 @@
     ],
     "site_id": "dqf-tracker",
     "lang": "en",
-    "generated_at": "2026-12-08T08:21:23+00:00",
-    "source_hash": "3c679402b0d0325775c7bf03d15e910990d7af9ad350dcd123f60e8baefc8fd5",
+    "generated_at": "2026-12-08T11:02:09+00:00",
+    "source_hash": "503a741cd15924e88aa08c3b1031c23f1eeaf4f7aedbf58669ebda0b47672619",
     "source": "db"
 }
