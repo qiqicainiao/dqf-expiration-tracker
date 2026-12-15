@@ -109,7 +109,7 @@ export default function DriverCard({
     submittingRef.current = true;
     setSubmitting(true);
     settlePending();
-    const run = window.VR.run('dqf-tracker');
+    const run = window.VR.run('dqf-tracker', 'text_short');
     void form.handleSubmit(
       (values) => {
         try {
