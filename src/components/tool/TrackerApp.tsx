@@ -162,6 +162,41 @@ function driverLabel(driver: DriverRecord, index: number): string {
   return driver.label.trim() || `Driver ${index + 1}`;
 }
 
+/**
+ * 用量标识（T4.1）：一个 id = 一次"主动计算"。
+ * 同一个 id 刷新不重复计费，所以**刷新复用、每次真实计算轮换**。
+ * 存 sessionStorage 而非 localStorage：关掉标签页就该换新的 ——
+ * 跨标签页共享"一次计算"没有业务含义，还会让两个窗口互相吃掉对方的额度。
+ */
+const USAGE_KEY = 'dqf:usage-id';
+
+function newUsageId(): string {
+  return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+}
+
+function ensureUsageId(): string {
+  try {
+    let v = window.sessionStorage.getItem(USAGE_KEY);
+    if (!v) {
+      v = newUsageId();
+      window.sessionStorage.setItem(USAGE_KEY, v);
+    }
+    return v;
+  } catch {
+    return '';
+  }
+}
+
+function rotateUsageId(): string {
+  try {
+    const v = newUsageId();
+    window.sessionStorage.setItem(USAGE_KEY, v);
+    return v;
+  } catch {
+    return '';
+  }
+}
+
 export default function TrackerApp() {
   const [drivers, setDrivers] = useState<DriverRecord[]>([]);
   const [draft, setDraft] = useState<DriverRecord | null>(null);
@@ -185,41 +220,40 @@ export default function TrackerApp() {
   // 在放行前直接返回空 —— 不能"先算出来再藏起来"，那等于 gate 没接。
   // 403 由 S25 已落的 paywall-403.js 画付费墙（两个错误码分开），这里不改 UI。
   const [computeGateOk, setComputeGateOk] = useState(false);
-  // 会话标识（S34）：同一标签页内不变（刷新不换），关掉标签页就换新的。
-  // 服务端拿它做额度去重 —— 没有它，一次刷新会被算成"又算了一次"，
-  // P07 免费 3 次/天刷两下就没了。存 sessionStorage 而非 localStorage：
-  // 跨标签页共享一个"会话"没有业务含义，还会让两窗口互相吃掉对方的额度。
-  const sessionId = useMemo(() => {
+  // 计费点（T4.1，2026-12-16）：从"页面加载就扣一次"改成"每次主动计算扣一次"。
+  //
+  // 为什么必须改：按会话去重时，一个标签页一天只计 1 次，而真实用户一天通常只开一个
+  // 标签页 —— `limit:3` 和 403 付费墙都成了**永远不可达**的状态（配置承诺了不存在的结果）。
+  // 现在每次"真实计算"（加一个司机 / 导入 / 保存示例）换一个 `X-Usage-Id` 并问一次
+  // `/check`；同一个 id 刷新页面不重复计费（服务端 quota_once 去重）。
+  const gateSeq = useRef(0);
+  const requestGate = useCallback(async (usageId: string): Promise<boolean> => {
+    if (typeof fetch !== 'function') return false;
+    const seq = ++gateSeq.current;
     try {
-      const key = 'dqf:sess';
-      let v = window.sessionStorage.getItem(key);
-      if (!v) {
-        v = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-        window.sessionStorage.setItem(key, v);
+      const resp = await fetch(`/bff/${SITE_ID}/check`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          // 两个头都给：新后端认 X-Usage-Id，旧后端（未升级的站）仍按 X-Session-Id 去重。
+          ...(usageId ? { 'X-Usage-Id': usageId, 'X-Session-Id': usageId } : {}),
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({ site_id: SITE_ID }),
+      });
+      // 连点两次时只认最后一次响应：旧响应晚到不该把已放行的闸门重新关上。
+      if (seq !== gateSeq.current) return false;
+      if (resp.ok) {
+        setComputeGateOk(true);
+        return true;
       }
-      return v;
+      setComputeGateOk(false);
+      return false;
     } catch {
-      return '';
+      // 网络错/403 都保持未放行；403 的具体文案由 paywall-403.js 负责。
+      return false;
     }
   }, []);
-  useEffect(() => {
-    let alive = true;
-    if (typeof fetch !== 'function') return () => { alive = false; };
-    fetch(`/bff/${SITE_ID}/check`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(sessionId ? { 'X-Session-Id': sessionId } : {}),
-      },
-      credentials: 'same-origin',
-      body: JSON.stringify({ site_id: SITE_ID }),
-    }).then((resp) => {
-      if (alive && resp.ok) setComputeGateOk(true);
-    }).catch(() => {
-      // 网络错/403 都保持未放行；403 的具体文案由 paywall-403.js 负责。
-    });
-    return () => { alive = false; };
-  }, [sessionId]);
 
   const driversRef = useRef<DriverRecord[]>([]);
   const draftRef = useRef<DriverRecord | null>(null);
@@ -331,8 +365,16 @@ export default function TrackerApp() {
       setDraft(prefill.driver);
     }
 
+    // 有"要算的东西"（已保存的司机 / URL 预填草稿）才在打开时问闸门：
+    //   · 刷新复用同一个 usage id → 服务端去重，不重复扣（A2）；
+    //   · 新标签页会拿一个新的 id → 第一次真实计算计 1 次（A1）。
+    // 什么都没有时不问：用户还没算，问了等于白扣一次。
+    if ((result.status === 'ok' && result.store.drivers.length > 0) || prefill.driver) {
+      void requestGate(ensureUsageId());
+    }
+
     setBooting(false);
-  }, []);
+  }, [requestGate]);
 
   useEffect(() => {
     if (booting) return;
@@ -394,7 +436,10 @@ export default function TrackerApp() {
         documents: {},
       },
     ]);
-  }, []);
+    // 新建一个司机 = 一次真实计算：换一个 usage id 并问一次闸门。
+    // 第 4 次会拿到 403，paywall-403.js 负责把付费墙画出来（这里不改 UI）。
+    void requestGate(rotateUsageId());
+  }, [requestGate]);
 
   const removeDriver = useCallback(
     (uuid: string) => {
@@ -441,9 +486,11 @@ export default function TrackerApp() {
       setDraft(null);
       setPrefillInvalid(false);
       showToast('Example dates saved in this browser.');
+      // 保存示例 = 一次真实计算（与 addDriver 同一口径，换 id 再问闸门）。
+      void requestGate(rotateUsageId());
       return true;
     },
-    [showToast],
+    [requestGate, showToast],
   );
 
   const handleExport = useCallback(() => {
@@ -473,8 +520,12 @@ export default function TrackerApp() {
           ? `Imported ${store.drivers.length} driver${store.drivers.length === 1 ? '' : 's'}.`
           : 'Imported into memory only. Local storage is blocked.',
       );
+      // 导入 = 一次真实计算（导入的司机马上要算到期日）：换 id 再问闸门。
+      if (store.drivers.length > 0) {
+        void requestGate(rotateUsageId());
+      }
     },
-    [persist, showToast],
+    [persist, requestGate, showToast],
   );
 
   const handleClear = useCallback(() => {

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
+    "prebuild": "node scripts/verify-bff-proxy.mjs",
     "build": "astro build && node scripts/emit-csp-hashes.mjs",
     "postbuild": "node scripts/emit-csp-hashes.mjs",
     "preview": "astro preview",

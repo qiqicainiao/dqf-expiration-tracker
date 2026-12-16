@@ -33,7 +33,9 @@
     ],
     "site_id": "dqf-tracker",
     "lang": "en",
-    "generated_at": "2026-12-08T11:04:55+00:00",
-    "source_hash": "503a741cd15924e88aa08c3b1031c23f1eeaf4f7aedbf58669ebda0b47672619",
+    "sale_status": "on_sale",
+    "sale_note": "英文站，可售（订阅型：免费 3 次/天）",
+    "generated_at": "2026-12-16T11:42:42+00:00",
+    "source_hash": "afa0b7972b17e9da0415341323c93bdcffe1ce986fa8dc0fa3281714d916adf6",
     "source": "db"
 }

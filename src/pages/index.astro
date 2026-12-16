@@ -104,7 +104,14 @@ const organizationJsonLd = {
         prefer. Names and dates are never sent to us. Last rule update: {RULES_VERSION}.
       </p>
       {toolPrefill && <script type="application/json" id="vr-prefill-data" set:html={JSON.stringify(toolPrefill)}></script>}
-      <TrackerApp client:load />
+      {/*
+        Google 翻译会在 hydration 前后改写这段 DOM 的文本节点，React 持有的节点引用随即失效，
+        控制台报 `NotFoundError: removeChild ... not a child of this node`（4 条同类错误）。
+        translate=no / notranslate 是 Google 官方的"禁止翻译此元素"标记，让翻译器跳过整个 island。
+      */}
+      <div class="notranslate" translate="no">
+        <TrackerApp client:load />
+      </div>
       <noscript>
         <div class="noscript-note">
           <h3>Enable JavaScript to use the tracker</h3>
