@@ -110,6 +110,8 @@ export default function DriverCard({
     setSubmitting(true);
     settlePending();
     const run = window.VR.run('dqf-tracker', 'text_short');
+    // 信号 3：用户点了提交/回车（SDK 3.1.0 起 input 与 submit 分开上报）
+    run.submit();
     void form.handleSubmit(
       (values) => {
         try {
