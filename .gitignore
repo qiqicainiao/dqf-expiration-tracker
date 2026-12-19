@@ -6,3 +6,8 @@ dist/
 Thumbs.db
 .workbuddy/
 *.log
+
+# 工具站审计运行时数据（aat snapshot 基线截图与报告，不进仓库）
+.aat/
+# aat 配置文件可能写入 provider API key，不进仓库
+aat.config.yaml

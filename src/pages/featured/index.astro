@@ -1,0 +1,116 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const path = '/featured/';
+const slug = 'dqf-expiration-tracker';
+const title = 'Featured on — DQF Expiration Tracker';
+const description =
+  'DQF Expiration Tracker is listed in these product directories and launch platforms. Each badge links to the public listing.';
+
+const directories = [
+  { domain: 'thesaasdir.com', name: 'TheSaaSDir' },
+  { domain: 'theaitoolsdir.com', name: 'TheAIToolsDir' },
+  { domain: 'saaslineup.com', name: 'SaaSLineup' },
+  { domain: 'thedevtoolsdir.com', name: 'TheDevToolsDir' },
+  { domain: 'themicrosaasdir.com', name: 'TheMicroSaaSDir' },
+  { domain: 'thedevtoolslist.com', name: 'TheDevToolsList' },
+  { domain: 'indielineup.com', name: 'IndieLineup' },
+  { domain: 'thedevtoolsindex.com', name: 'TheDevToolsIndex' },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  path={path}
+  pageType="website"
+  dataPage="featured"
+>
+  <div class="container">
+    <section class="featured-page">
+      <h1>Featured on</h1>
+      <p>
+        DQF Expiration Tracker is listed in the directories below. Each badge links to its public
+        listing.
+      </p>
+      <ul class="featured-grid">
+        {directories.map((dir) => (
+          <li>
+            <a
+              href={`https://${dir.domain}/product/${slug}?ref=badge`}
+              target="_blank"
+              rel="dofollow noopener"
+            >
+              <img
+                src={`https://${dir.domain}/badge/${slug}.svg`}
+                alt={`Featured on ${dir.name}`}
+                width="160"
+                height="44"
+                loading="lazy"
+              />
+            </a>
+          </li>
+        ))}
+        <li>
+          <a
+            class="hypestar-badge hypestar-badge--auto"
+            data-hypestar-theme="auto"
+            href="https://hypestar.org/?utm_source=supporter_badge&amp;utm_medium=referral&amp;utm_campaign=hype_star_badge"
+            target="_blank"
+            rel="noopener nofollow"
+          >
+            <img
+              class="hypestar-badge__image"
+              src="https://hypestar.org/badges/support-hype-star-auto-v2.svg"
+              alt="Verified"
+              width="140"
+              height="24"
+              loading="lazy"
+              decoding="async"
+            />
+          </a>
+        </li>
+      </ul>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .featured-page {
+    max-width: 900px;
+    padding-block: var(--space-12, 3rem) var(--space-16, 4rem);
+  }
+
+  .featured-page h1 {
+    margin: 0 0 var(--space-3, 0.75rem);
+  }
+
+  .featured-page > p {
+    max-width: 62ch;
+    margin: 0 0 var(--space-6, 1.5rem);
+  }
+
+  .featured-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: var(--space-4, 1rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .featured-grid li {
+    margin: 0;
+  }
+
+  .featured-grid a {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .featured-grid img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+</style>
