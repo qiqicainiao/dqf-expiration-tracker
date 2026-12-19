@@ -36,8 +36,9 @@ if (!dir || !site || !runner) {
   process.exit(2);
 }
 if (!existsSync(dir)) {
-  console.error(`产物目录不存在：${dir}`);
-  process.exit(2);
+  // 构建/检查步骤已失败时目录不会存在；真正的失败在上一步，这里不叠加一层误导性的红
+  console.error(`SKIP 产物目录不存在（上一步未产出）：${dir}`);
+  process.exit(0);
 }
 
 const token = process.env.CHECK_ARTIFACTS_TOKEN || '';
