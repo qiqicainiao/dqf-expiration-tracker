@@ -485,6 +485,13 @@ const PROBE_LINKEDIN = [
 ].join('\n');
 
 async function fillInputs(page) {
+  // 日期类输入的探针值在 Node 侧算好再注入：eval 串里不能再嵌套模板字符串
+  const vrFuture = new Date(Date.now() + 90 * 86400000);
+  const vrPad = (n) => String(n).padStart(2, '0');
+  const vrYmd = `${vrFuture.getFullYear()}-${vrPad(vrFuture.getMonth() + 1)}-${vrPad(vrFuture.getDate())}`;
+  const vrMonth = vrYmd.slice(0, 7);
+  const vrWeek = `${vrYmd.slice(0, 4)}-W01`;
+  const vrDatetime = `${vrYmd}T12:00`;
   return page.eval(`
     const visible = (el) => {
       const r = el.getBoundingClientRect();
@@ -503,9 +510,15 @@ async function fillInputs(page) {
     const Bv = ${JSON.stringify(PROBE_LINKEDIN)};
     // 2026-12-17（M7 交叉结论 U1.1/U1.2）：原件只认 text/search/url/email，
     // takehome 这类"只有 number 输入"的站会被误判成"页面没有可填字段"。
-    const fields = [...document.querySelectorAll('textarea, input[type=text], input[type=search], input[type=url], input[type=email], input[type=number], input[type=tel], input:not([type])')].filter(visible);
+    // 2026-12-20（Phase 2 CI 试点）：dqf 这类"只靠日期选择"的工具站同样会被误判，
+    // 统一把 date/month/week/datetime-local 纳入可填字段，否则 U1.1/U1.2/U1.7 全是假红。
+    const fields = [...document.querySelectorAll('textarea, input[type=text], input[type=search], input[type=url], input[type=email], input[type=number], input[type=tel], input[type=date], input[type=month], input[type=week], input[type=datetime-local], input:not([type])')].filter(visible);
     let filled = 0;
     const names = [];
+    const YMD = ${JSON.stringify(vrYmd)};
+    const MONTH = ${JSON.stringify(vrMonth)};
+    const WEEK = ${JSON.stringify(vrWeek)};
+    const DATETIME = ${JSON.stringify(vrDatetime)};
     for (const el of fields) {
       if (filled >= 6) break;
       if (el.disabled || el.readOnly) continue;
@@ -518,7 +531,15 @@ async function fillInputs(page) {
           ? 'https://example.com'
           : type === 'email'
             ? 'probe@example.com'
-            : (filled === 0 ? A : Bv);
+            : type === 'date'
+              ? YMD
+              : type === 'month'
+                ? MONTH
+                : type === 'week'
+                  ? WEEK
+                  : type === 'datetime-local'
+                    ? DATETIME
+                    : (filled === 0 ? A : Bv);
       setVal(el, v);
       names.push(el.id || el.name || el.tagName);
       filled += 1;
@@ -594,7 +615,7 @@ async function findSubmit(page) {
       // 主按钮必须是"动作"：generate/run/check/… 是加分的动作词
       if (/generate|render|create|run|check|analy|compare|scan|start|submit|build|convert|go\\b/.test(t)) s += 5;
       if (el.closest('form')) s += 2;
-      if (/cancel|reset|close|sign in|log in|login|pricing|upgrade/i.test(t)) s -= 6;
+      if (/cancel|reset|close|sign in|log in|login|pricing|upgrade|remove|delete/i.test(t)) s -= 6;
       // 2026-12-19：配置类按钮（Save current colors / preset / theme / font）曾在 audiogram 被当成主按钮，
       // 点它永远不产出结果 → U1.1 假红。凡是"设置/导出/复制"类一律重罚。
       if (/save|preset|color|colour|theme|font|style|layout|custom|download|copy|share|export|upload|choose|browse|clear|delete|logout|language|简体|中文|设置|下载|复制|导出/i.test(t)) s -= 8;
@@ -641,6 +662,94 @@ async function activateSubmit(page, info) {
   }
   await page.clickAt(target.x, target.y);
   return { ...target, synthetic: false };
+}
+
+/**
+ * 首页没有表单时，点一次「开始/进入工具」Cta 再填。
+ *
+ * 为什么必须有（2026-12-20 Phase 2 CI 试点）：dqf 这类站的首页是落地页，
+ * 表单在 /tracker；探针只看首页就判「输入框 0 个 → U1.1 FAIL」，是假红。
+ * 只点一次、只认动作词，登录/定价/文档类一律不点。
+ */
+async function clickStartCta(page) {
+  const hit = await page.eval(`
+    const visible = (el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none';
+    };
+    const good = /start tracking|start now|get started|open tracker|open app|try now|try it|start|begin|create|add item|new item/i;
+    const bad = /sign in|log in|login|sign up|register|pricing|upgrade|subscribe|checkout|docs|guide|faq|privacy|terms|download|share/i;
+    const cands = [...document.querySelectorAll('a, button, [role=button]')].filter(visible);
+    for (const el of cands) {
+      const t = (el.textContent || '').trim();
+      if (!t || t.length > 40 || bad.test(t) || !good.test(t)) continue;
+      el.setAttribute('data-sitecheck-cta', '1');
+      return { text: t.slice(0, 40), href: el.getAttribute('href') || '' };
+    }
+    return null;
+  `);
+  if (!hit) return null;
+  await page.eval(`
+    const el = document.querySelector('[data-sitecheck-cta="1"]');
+    if (el) el.click();
+    return true;
+  `);
+  await sleep(900);
+  return hit;
+}
+
+/** 当前页面有多少可见的可交互字段 */
+async function visibleFieldCount(page) {
+  return page.eval(`
+    const visible = (el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none';
+    };
+    return [...document.querySelectorAll('input, textarea, select')].filter(visible).length;
+  `);
+}
+
+/** 「新增第一条」按钮（落地页 → 空工作区 → 需要先加一条记录才出现日期字段） */
+async function clickAddCta(page) {
+  const hit = await page.eval(`
+    const visible = (el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none';
+    };
+    const good = /add (your )?(first )?(driver|item|row|record|entry|product|vehicle)|add driver|add item|new driver|create driver|add another|new entry|新增|添加/i;
+    const bad = /sign in|log in|login|sign up|pricing|upgrade|subscribe|checkout|import|export|download|clear|delete|remove/i;
+    const cands = [...document.querySelectorAll('button, [role=button], a')].filter(visible);
+    for (const el of cands) {
+      const t = (el.textContent || '').trim();
+      if (!t || t.length > 40 || bad.test(t) || !good.test(t)) continue;
+      el.setAttribute('data-sitecheck-add', '1');
+      return { text: t.slice(0, 40) };
+    }
+    return null;
+  `);
+  if (!hit) return null;
+  await page.eval(`
+    const el = document.querySelector('[data-sitecheck-add="1"]');
+    if (el) el.click();
+    return true;
+  `);
+  await sleep(700);
+  return hit;
+}
+
+/** 当前页面有没有可交互字段；没有就点一次开始 Cta（返回点击信息或 null）。 */
+async function ensureFormReady(page) {
+  if ((await visibleFieldCount(page)) > 0) return null;
+  const start = await clickStartCta(page);
+  if ((await visibleFieldCount(page)) > 0) return start;
+  const add = await clickAddCta(page);
+  if (add) {
+    return { text: start ? `${start.text} → ${add.text}` : add.text, href: start?.href || '' };
+  }
+  return start;
 }
 
 async function resultSnapshot(page) {
@@ -727,20 +836,43 @@ async function runJourney(page, { viewport = VIEWPORTS[2], shotPrefix = 'journey
   // 先关 consent 遮罩：它盖住主按钮时，点击会落到横幅上（旧实现只把遮挡写进证据，仍点不中）
   const consent = await dismissConsent(page);
   if (consent) await sleep(250);
+  // 落地页 → 表单页：首页没有字段时点一次「开始」入口（dqf 这类站）
+  const nav = await ensureFormReady(page);
+  if (nav) await sleep(300);
   const baseline = await resultSnapshot(page).catch(() => ({ len: 0, zones: [] }));
+  const liveStart = Date.now();
 
   const fill = await fillInputs(page);
   if (!fill.filled) {
     await page.screenshot(`${shotPrefix}-no-input`);
     return {
       ok: false,
-      reason: `首页没有可填的文本输入（输入框 ${fill.total} 个），无法自动走主旅程`,
-      steps: 1,
+      reason: `首页${nav ? `（已点「${nav.text}」）` : ''}仍没有可填输入（字段 ${fill.total} 个），无法自动走主旅程`,
+      steps: nav ? 2 : 1,
       fill,
       errors: page.state.consoleErrors,
     };
   }
   const submit = await findSubmit(page);
+  // 「填完即算」的工具没有提交按钮：填完日期后结果区已经出现，再点任何按钮都是多余动作
+  // （2026-12-20：dqf 填完 6 个日期结果已渲染，旧逻辑会去点「Remove driver」误删记录）
+  const live = await resultSnapshot(page).catch(() => ({ text: '', zones: [], canvases: 0 }));
+  if ((live.text || '').length > ((baseline.text || '').length + 20)
+      || (live.zones || []).length > (baseline.zones || []).length) {
+    return {
+      ok: true,
+      ms: Date.now() - liveStart,
+      steps: 2,
+      fill,
+      submitText: '(填完即出结果)',
+      resultText: live.text || '',
+      canvases: live.canvases || 0,
+      dialogs: [],
+      quota: '',
+      errors: page.state.consoleErrors.slice(),
+      shot: await page.screenshot(`${shotPrefix}-live-${Date.now()}`),
+    };
+  }
   if (!submit) {
     await page.screenshot(`${shotPrefix}-no-submit`);
     return { ok: false, reason: '找不到主按钮（form/button），无法自动走主旅程', steps: 1, fill, errors: page.state.consoleErrors };
@@ -1007,11 +1139,18 @@ runners['U1.6'] = async (page) => {
         .filter(visible)
         .map((n) => (n.innerText || n.getAttribute('aria-label') || '').trim())
         .filter(Boolean);
-      return { errors: read(errSel), statuses: read(statusSel) };
+      // 2026-12-20：原生校验（required/type=date 等）不走 DOM 文案，靠 :invalid 表达；
+      // 不认它会把所有"日期+必填"站判成静默失败（dqf U1.6 假红）。
+      const invalid = [...document.querySelectorAll('input:invalid, textarea:invalid, select:invalid')]
+        .filter(visible)
+        .map((n) => n.id || n.name || n.type || n.tagName);
+      return { errors: read(errSel), statuses: read(statusSel), invalid };
     `);
 
   const scenario = async (name, act, waitMs) => {
     await page.goto(origin);
+    const nav = await ensureFormReady(page);
+    if (nav) await sleep(200);
     const before = await feedbackSnapshot();
     const beforeResult = (await resultSnapshot(page).catch(() => ({ text: '' }))).text || '';
     const beforeErrors = page.state.consoleErrors.length;
@@ -1024,7 +1163,8 @@ runners['U1.6'] = async (page) => {
     const keyword = /(error|fail|failed|invalid|required|at least|please enter|must be|network|offline|retry|try again|unable|could not|couldn’t|couldn't)/i;
     const freshStatus = after.statuses.find((t) => !before.statuses.includes(t) && keyword.test(t));
     const resultShown = afterResult.length > beforeResult.length + 20;
-    const feedback = freshError || freshStatus || '';
+    const freshInvalid = (after.invalid || []).filter((t) => !(before.invalid || []).includes(t));
+    const feedback = freshError || freshStatus || (freshInvalid.length ? '浏览器原生校验：' + freshInvalid.slice(0, 3).join('/') + ' 标红' : '');
     let blocked = false;
     let detail = feedback
       ? `提示：${clip(feedback, 110)}`
@@ -1033,7 +1173,12 @@ runners['U1.6'] = async (page) => {
         : newErrors.length
           ? `无可见提示，且抛异常：${clip(newErrors[0], 90)}`
           : '无任何可见提示（静默失败）';
-    if (!feedback && !resultShown) {
+    // 额度耗尽时接口会回 401/limit，别把"没额度"记成"重复提交崩了"（2026-12-20 dqf 实测）
+    const quotaish = newErrors.some((e) => /401|quota|rate limit|limit reached|daily limit/i.test(String(e)));
+    if (!feedback && quotaish) {
+      blocked = true;
+      detail = '额度态阻断（接口 401/limit），无法判定是否有提示';
+    } else if (!feedback && (!resultShown)) {
       const q = await quotaSignal(page);
       if (q) {
         blocked = true;
@@ -1049,8 +1194,17 @@ runners['U1.6'] = async (page) => {
   if (!submit) {
     return result('U1.6', 'FAIL', '找不到主按钮，无法验证失败恢复', { fix_hint: '先修 U1.1' });
   }
+  // 页面只有日期/数字输入时，文本类校验场景没有语义：记"不适用"，不拿静默失败当站点缺陷
+  const textCount = await page.eval(`
+    const visible = (el) => el.getBoundingClientRect().width > 2 && el.getBoundingClientRect().height > 2;
+    return [...document.querySelectorAll('textarea, input[type=text], input[type=search], input[type=url], input[type=email], input:not([type])')].filter(visible).length;
+  `);
   await scenario('空输入', async () => activateSubmit(page), 1500);
 
+  if (textCount === 0) {
+    items.push({ name: '过短输入', ok: true, detail: '页面没有文本输入（只有日期/数字），本项不适用' });
+    items.push({ name: '特殊字符', ok: true, detail: '页面没有文本输入（只有日期/数字），本项不适用' });
+  } else {
   // 2) 过短输入
   await scenario(
     '过短输入',
@@ -1096,9 +1250,11 @@ runners['U1.6'] = async (page) => {
     },
     2500,
   );
+  }
 
   // 4) 重复提交
   await page.goto(origin);
+  await ensureFormReady(page);
   await fillInputs(page);
   const submit4 = await findSubmit(page);
   const dupBefore = page.state.consoleErrors.length;
@@ -1110,14 +1266,20 @@ runners['U1.6'] = async (page) => {
   }
   await sleep(2000);
   const dupNewErrors = page.state.consoleErrors.slice(dupBefore);
+  // 第二次点击撞上额度上限（401/limit）不是"重复提交崩了"：这是额度态，单独记
+  const dupQuotaOnly = dupNewErrors.length > 0
+    && dupNewErrors.every((e) => /401|quota|rate limit|limit reached|daily limit/i.test(String(e)));
   items.push({
     name: '重复提交',
-    ok: dupNewErrors.length === 0,
-    detail: dupNewErrors.length ? `新增异常 ${dupNewErrors.length} 条：${dupNewErrors[0]}` : '重复点击未产生新异常',
+    ok: dupNewErrors.length === 0 || dupQuotaOnly,
+    detail: dupQuotaOnly
+      ? '第二次点击被额度拦截（401/limit），未产生业务异常'
+      : dupNewErrors.length ? `新增异常 ${dupNewErrors.length} 条：${dupNewErrors[0]}` : '重复点击未产生新异常',
   });
 
   // 5) 断网
   await page.goto(origin);
+  await ensureFormReady(page);
   await fillInputs(page);
   const before5 = await feedbackSnapshot();
   const submit5 = await findSubmit(page);
