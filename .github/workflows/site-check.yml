@@ -30,8 +30,8 @@ jobs:
       SALE_STATUS: on_sale
       CHECK_ARTIFACTS_BACKEND: https://api.guomeijiayu.com
       CHROME_PATH: /usr/bin/google-chrome
-      ARTIFACT_DIR: ${{ runner.temp }}/verify/checks
-      SHOT_DIR: ${{ runner.temp }}/verify/shots
+      ARTIFACT_DIR: ${{ github.workspace }}/.ci-verify/checks
+      SHOT_DIR: ${{ github.workspace }}/.ci-verify/shots
     steps:
       - uses: actions/checkout@v4
 
@@ -79,6 +79,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: site-check-screenshots
-          path: ${{ runner.temp }}/verify/shots
+          path: ${{ github.workspace }}/.ci-verify/shots
           if-no-files-found: ignore
           retention-days: 14
