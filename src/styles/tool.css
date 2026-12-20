@@ -16,7 +16,7 @@
   padding: 0 var(--space-2);
   color: var(--ink);
   background: var(--manila);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
   line-height: 16px;
@@ -58,7 +58,7 @@
   width: 8px;
   height: 8px;
   background: var(--green);
-  border-radius: 50%;
+  border-radius: 999px;
 }
 
 .save-dot[data-state='saving'] {
@@ -165,7 +165,7 @@
   color: var(--ink);
   background: var(--manila);
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -399,7 +399,7 @@
   background: var(--paper-raised);
   border: 2px solid var(--ink-muted);
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -451,7 +451,7 @@
 
 .citation {
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .estimated-badge {
@@ -459,7 +459,7 @@
   color: var(--ink);
   background: var(--manila);
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -844,7 +844,7 @@
   background: var(--manila);
   border: 1px solid var(--ink);
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   line-height: 18px;

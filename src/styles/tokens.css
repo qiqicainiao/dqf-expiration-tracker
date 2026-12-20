@@ -13,8 +13,8 @@
   --green: #2f6b4f;
   --focus: #1f5faf;
 
-  --radius-sm: 4px;
-  --radius-md: 8px;
+  --radius-sm: 10px;
+  --radius-md: 10px;
   --shadow-card: 0 1px 0 rgba(30, 27, 24, 0.06), 0 8px 24px rgba(30, 27, 24, 0.06);
 
   --space-1: 4px;
@@ -53,7 +53,7 @@
   --warn: var(--amber);
   --danger: var(--stamp-red);
   --space-12: 48px;
-  --radius-lg: 16px;
+  --radius-lg: 10px;
   --fs-xs: var(--text-xs);
   --fs-sm: var(--text-sm);
   --fs-base: var(--text-base);
@@ -102,7 +102,7 @@
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-6: 24px; --space-8: 32px; --space-12: 48px;
-  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px;
+  --radius-sm: 10px; --radius-md: 10px; --radius-lg: 10px;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --shadow-1: 0 1px 2px rgb(30 27 24 / 0.08);
   --shadow-2: 0 4px 16px rgb(30 27 24 / 0.12);
