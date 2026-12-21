@@ -57,12 +57,15 @@ const steps = [
 <style>
   .steps {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* 三步改成 2 列 + 末步通栏，避免"三卡一排"的模板感 */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-4);
     margin: var(--space-5) 0 0;
     padding: 0;
     list-style: none;
   }
+
+  .steps > :last-child { grid-column: 1 / -1; }
 
   .step {
     padding: var(--space-5);

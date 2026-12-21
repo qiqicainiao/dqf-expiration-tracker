@@ -171,7 +171,7 @@ function initRetentionCheck(root: HTMLElement) {
     out.replaceChildren();
     out.append(el('p', `${label}: ${entry.period}.`, 'tb-score'));
     out.append(el('p', entry.condition));
-    out.append(el('p', 'Planning estimate only. Confirm the current regulation, any legal hold and your company policy before deleting records.', 'tb-note'));
+    out.append(el('p', 'Planning estimate only. Confirm the current regulation, any legal hold and your internal retention policy before deleting records.', 'tb-note'));
   });
 }
 
