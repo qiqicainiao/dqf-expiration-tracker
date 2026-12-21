@@ -406,41 +406,20 @@
   white-space: nowrap;
 }
 
-.stamp-icon {
-  font-size: 12px;
-  line-height: 1;
-}
-
 .stamp--overdue {
   border-color: var(--stamp-red);
-}
-
-.stamp--overdue .stamp-icon {
-  color: var(--stamp-red);
 }
 
 .stamp--due_30 {
   border-color: var(--amber);
 }
 
-.stamp--due_30 .stamp-icon {
-  color: var(--amber);
-}
-
 .stamp--due_60 {
   border-color: var(--manila-deep);
 }
 
-.stamp--due_60 .stamp-icon {
-  color: var(--manila-deep);
-}
-
 .stamp--ok {
   border-color: var(--green);
-}
-
-.stamp--ok .stamp-icon {
-  color: var(--green);
 }
 
 .stamp--unknown,

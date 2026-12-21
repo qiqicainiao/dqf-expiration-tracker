@@ -36,15 +36,6 @@ const BADGE_TEXT: Record<ExpiryStatus, string> = {
   one_time: 'ON FILE',
 };
 
-const BADGE_ICON: Record<ExpiryStatus, string> = {
-  overdue: '!',
-  due_30: '▲',
-  due_60: '▲',
-  ok: '✓',
-  unknown: '–',
-  one_time: '✓',
-};
-
 function daysText(item: ExpiryItem): string {
   if (item.status === 'unknown') return 'Add a date to track';
   if (item.status === 'one_time') return 'On file';
@@ -99,9 +90,6 @@ export default function DriverResultCard({
         )}
         {next ? (
           <span className={`stamp stamp--${next.status}`}>
-            <span className="stamp-icon" aria-hidden="true">
-              {BADGE_ICON[next.status]}
-            </span>
             {BADGE_TEXT[next.status]}
           </span>
         ) : null}
@@ -130,9 +118,6 @@ export default function DriverResultCard({
                     </div>
                     <div className="status-side">
                       <span className={`stamp stamp--${item.status}`}>
-                        <span className="stamp-icon" aria-hidden="true">
-                          {BADGE_ICON[item.status]}
-                        </span>
                         {BADGE_TEXT[item.status]}
                       </span>
                     </div>

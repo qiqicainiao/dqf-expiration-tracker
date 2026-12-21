@@ -78,9 +78,6 @@ export default function FleetSummary({ drivers, today }: Props) {
               <div className="fleet-due">
                 <span>{formatHumanDate(entry.item.dueOn as string)}</span>
                 <span className={`stamp stamp--${entry.item.status}`}>
-                  <span className="stamp-icon" aria-hidden="true">
-                    {entry.item.status === 'ok' ? '✓' : '▲'}
-                  </span>
                   {urgencyText(entry.item.daysRemaining as number)}
                 </span>
               </div>
