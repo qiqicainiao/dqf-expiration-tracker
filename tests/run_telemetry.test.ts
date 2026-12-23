@@ -152,7 +152,7 @@ describe('源码形状：完成事件不许回到「保存成功」那一刻', (
   it('handleSubmit 先防重再发 run_start —— 双击不产生两条 run_start', () => {
     const body = fnBody(cardSrc, 'handleSubmit');
     const guard = body.indexOf('submittingRef.current');
-    const runCall = body.indexOf("window.VR.run('dqf-tracker')");
+    const runCall = body.indexOf("window.VR.run('dqf-tracker'");
     expect(guard, '必须先判断 submittingRef').toBeGreaterThan(-1);
     expect(runCall, 'run_start 只能在防重判断之后发').toBeGreaterThan(guard);
     expect(body).toMatch(/event\.preventDefault\(\)/);
@@ -172,7 +172,7 @@ describe('源码形状：完成事件不许回到「保存成功」那一刻', (
   it('上一次 run 没有收尾时，新提交前先结算，避免孤儿 run_start', () => {
     const body = fnBody(cardSrc, 'handleSubmit');
     const settle = body.indexOf('settlePending()');
-    const runCall = body.indexOf("window.VR.run('dqf-tracker')");
+    const runCall = body.indexOf("window.VR.run('dqf-tracker'");
     expect(settle, '必须先结算旧句柄').toBeGreaterThan(-1);
     expect(runCall, '结算后才能开新 run').toBeGreaterThan(settle);
   });

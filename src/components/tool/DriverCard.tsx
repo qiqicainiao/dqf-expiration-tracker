@@ -109,11 +109,14 @@ export default function DriverCard({
     submittingRef.current = true;
     setSubmitting(true);
     settlePending();
-    const run = window.VR.run('dqf-tracker', 'text_short');
-    // 信号 3：用户点了提交/回车（SDK 3.1.0 起 input 与 submit 分开上报）
-    run.submit();
+    // 2026-12-23：本地校验失败不算一次使用 —— run 只在校验通过后创建。
+    // 旧实现先 window.VR.run()，空表单/缺日期提交会留下 run_start + run_done(fail,input_invalid)，
+    // 把「用户没填完」记成「工具失败」（规范要求本地校验失败不上报）。
     void form.handleSubmit(
       (values) => {
+        const run = window.VR.run('dqf-tracker', 'text_short');
+        // 信号 3：用户点了提交/回车（SDK 3.1.0 起 input 与 submit 分开上报）
+        run.submit();
         try {
           const next = driverFromForm(values, initialRef.current);
           onChange(next);
@@ -141,7 +144,7 @@ export default function DriverCard({
         }
       },
       () => {
-        run.fail('input_invalid');
+        // 本地校验失败：不产生 run，只释放锁。
         releaseSubmit();
       },
     )(event);
