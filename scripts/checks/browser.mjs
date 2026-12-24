@@ -13,6 +13,7 @@
 //   node browser.mjs --site=li-resume-check --headed --base=https://...
 // 退出码：0 PASS / 1 FAIL / 2 SKIP / 3 BLOCKED / 4 SCRIPT_ERROR
 import { spawn, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -402,7 +403,7 @@ class Page {
     const box = await this.eval(`
       const el = document.querySelector(${JSON.stringify(selector)});
       if (!el) return null;
-      el.scrollIntoView({ block: 'center', inline: 'center' });
+      el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
       const r = el.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) return null;
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -424,7 +425,10 @@ class Page {
   }
 }
 
-async function newPage(cdp) {
+const TEST_SESSIONS = [];
+const PROBE_TOKEN = process.env.SITE_CHECK_PROBE_TOKEN || '';
+
+async function newPage(cdp, siteId) {
   const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
   const state = { consoleErrors: [], active: 0, requests: 0, responses: [] };
@@ -469,6 +473,33 @@ async function newPage(cdp) {
   await page.call('Log.enable');
   await page.call('Network.setCacheDisabled', { cacheDisabled: true });
   await page.call('Network.setBypassServiceWorker', { bypass: true }).catch(() => null);
+  const testSess = `${siteId}:e2e:${randomBytes(16).toString('hex')}`;
+  TEST_SESSIONS.push(testSess);
+  await page.call('Page.addScriptToEvaluateOnNewDocument', {
+    source: `try { sessionStorage.setItem('vr_sess_v1', ${JSON.stringify(testSess)}); } catch {}`,
+  });
+  if (PROBE_TOKEN !== '') {
+    const nonce = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
+    await page.call('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        const nativeFetch = window.fetch.bind(window);
+        const token = ${JSON.stringify(PROBE_TOKEN)};
+        const checkPath = ${JSON.stringify(`/bff/${siteId}/check`)};
+        let seq = 0;
+        window.fetch = function(input, init) {
+          const raw = typeof input === 'string' ? input : (input && input.url ? input.url : String(input));
+          const url = new URL(raw, location.origin);
+          if (url.origin === location.origin && url.pathname === checkPath) {
+            const headers = new Headers((init && init.headers) || (input && input.headers) || undefined);
+            headers.set('X-Probe-Token', token);
+            headers.set('X-Usage-Id', 'probe-${nonce}-' + (++seq));
+            return nativeFetch(input, Object.assign({}, init || {}, { headers }));
+          }
+          return nativeFetch(input, init);
+        };
+      })();`,
+    });
+  }
   page.targetId = targetId;
   return page;
 }
@@ -649,7 +680,7 @@ async function findSubmit(page) {
     if (!best) return null;
     document.querySelectorAll('[data-sitecheck-target]').forEach((el) => el.removeAttribute('data-sitecheck-target'));
     best.el.setAttribute('data-sitecheck-target', '1');
-    best.el.scrollIntoView({ block: 'center', inline: 'center' });
+    best.el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
     const r = best.el.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
@@ -1178,10 +1209,35 @@ runners['U1.6'] = async (page) => {
       return { errors: read(errSel), statuses: read(statusSel), invalid };
     `);
 
+  const fileGuardSnapshot = async () => page.eval(`
+    const visible = (el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none';
+    };
+    const button = [...document.querySelectorAll('button[type=submit], input[type=submit]')]
+      .filter(visible)
+      .find((el) => el.disabled && /generate|render|create|run|check|convert|build/i.test((el.textContent || el.value || '').trim()));
+    const file = document.querySelector('input[type=file]');
+    const zone = file && (file.closest('label, .dropzone, [class*="upload" i], [class*="drop" i]')
+      || document.querySelector('label[for="' + file.id + '"]'));
+    // 标准可访问上传常把 input 设为 1×1/clip；应验可见 dropzone，而不是误判无文件入口。
+    if (!button || !file || !zone || !visible(zone)) return '';
+    const instruction = file.getAttribute('aria-label')
+      || (file.closest('label') && file.closest('label').innerText)
+      || zone.innerText
+      || '';
+    return /choose|upload|select|audio|file|选择|上传/i.test(instruction)
+      ? '原生防护：主按钮禁用，需先提供文件（' + instruction.trim().slice(0, 80) + '）'
+      : '';
+  `);
+
   const scenario = async (name, act, waitMs) => {
     await page.goto(origin);
     const nav = await ensureFormReady(page);
     if (nav) await sleep(200);
+    const inputFileScenario = ['空输入', '过短输入', '特殊字符'].includes(name);
+    const beforeFileGuard = inputFileScenario ? await fileGuardSnapshot() : '';
     const before = await feedbackSnapshot();
     const beforeResult = (await resultSnapshot(page).catch(() => ({ text: '' }))).text || '';
     const beforeErrors = page.state.consoleErrors.length;
@@ -1195,7 +1251,10 @@ runners['U1.6'] = async (page) => {
     const freshStatus = after.statuses.find((t) => !before.statuses.includes(t) && keyword.test(t));
     const resultShown = afterResult.length > beforeResult.length + 20;
     const freshInvalid = (after.invalid || []).filter((t) => !(before.invalid || []).includes(t));
-    const feedback = freshError || freshStatus || (freshInvalid.length ? '浏览器原生校验：' + freshInvalid.slice(0, 3).join('/') + ' 标红' : '');
+    // 输入场景看动作前的文件防护；断网/重复提交必须看动作后的真实状态，不能沿用事前防护。
+    const afterFileGuard = await fileGuardSnapshot();
+    const fileGuard = inputFileScenario ? beforeFileGuard : afterFileGuard;
+    const feedback = freshError || freshStatus || (freshInvalid.length ? '浏览器原生校验：' + freshInvalid.slice(0, 3).join('/') + ' 标红' : '') || fileGuard;
     let blocked = false;
     let detail = feedback
       ? `提示：${clip(feedback, 110)}`
@@ -1342,31 +1401,77 @@ runners['U1.6'] = async (page) => {
   await page.goto(origin);
   await ensureFormReady(page);
   await fillInputs(page);
+  let submit5 = await findSubmit(page);
+  const fileTool = await page.eval(`return !!document.querySelector('input[type=file]')`);
+  // 文件型工具先在联网状态载入示例，等真正的 Generate 可用后再断网；
+  // 否则断网点到的是本地 Try demo，永远没有网络错误，属于探针假红。
+  if (fileTool && submit5 && /demo|sample|example/i.test(submit5.text || '')) {
+    await activateSubmit(page, submit5);
+    for (let i = 0; i < 60; i++) {
+      await sleep(250);
+      const next = await findSubmit(page);
+      if (next && !next.disabled && !/demo|sample|example/i.test(next.text || '')) {
+        submit5 = next;
+        break;
+      }
+    }
+  }
   const before5 = await feedbackSnapshot();
-  const submit5 = await findSubmit(page);
+  const offlineBlocked = fileTool && (!submit5 || submit5.disabled || /demo|sample|example/i.test(submit5.text || ''));
   await page.call('Network.emulateNetworkConditions', {
     offline: true,
     latency: 0,
     downloadThroughput: 0,
     uploadThroughput: 0,
   });
-  if (submit5) await activateSubmit(page, submit5);
-  await sleep(6000);
-  const offlineFeedback = await feedbackSnapshot();
+  let offlineClick = null;
+  if (submit5 && !offlineBlocked) offlineClick = await activateSubmit(page, submit5);
+  const keyword5 = /(error|fail|failed|network|offline|retry|try again|unable|could not|couldn’t|couldn't|connection)/i;
+  let offlineHit = '';
+  const offlineDeadline = Date.now() + 6000;
+  // 错误可能被后续成功/失败状态覆盖，或 toast 只展示数秒；保留观测窗内第一条真实新提示。
+  do {
+    const snap = await feedbackSnapshot();
+    offlineHit = snap.errors.find((t) => !before5.errors.includes(t))
+      || snap.statuses.find((t) => !before5.statuses.includes(t) && keyword5.test(t))
+      || '';
+    if (offlineHit) break;
+    await sleep(200);
+  } while (Date.now() < offlineDeadline);
   await page.call('Network.emulateNetworkConditions', {
     offline: false,
     latency: 0,
     downloadThroughput: -1,
     uploadThroughput: -1,
   });
-  const keyword5 = /(error|fail|failed|network|offline|retry|try again|unable|could not|couldn’t|couldn't|connection)/i;
-  const offlineHit =
-    offlineFeedback.errors.find((t) => !before5.errors.includes(t)) ||
-    offlineFeedback.statuses.find((t) => !before5.statuses.includes(t) && keyword5.test(t));
+  const offlineDebug = await page.eval(`
+    const result = document.querySelector('#result-status, [role="alert"], [role="status"], [aria-live]');
+    const generate = document.querySelector('#generate-btn, button[type=submit], input[type=submit]');
+    const rect = result && result.getBoundingClientRect();
+    return {
+      bodyState: document.body.getAttribute('data-state') || '',
+      resultText: result ? (result.innerText || result.textContent || '').trim().slice(0, 180) : '',
+      resultClass: result ? result.className : '',
+      resultVisible: !!rect && rect.width > 2 && rect.height > 2,
+      generateDisabled: generate ? !!generate.disabled : null,
+      toast: (document.querySelector('#toast') || {}).textContent || '',
+    };
+  `);
+  offlineDebug.submit = submit5 ? { text: submit5.text, disabled: submit5.disabled } : null;
+  offlineDebug.click = offlineClick;
+  offlineDebug.checkResponses = (page.state.responses || [])
+    .filter((r) => /\/bff\/[^/]+\/check/.test(r.url || ''))
+    .slice(-4)
+    .map((r) => r.status);
   items.push({
     name: '断网',
     ok: Boolean(offlineHit),
-    detail: offlineHit ? `提示：${clip(offlineHit, 110)}` : '断网后 6s 内页面无任何可见提示',
+    blocked: offlineBlocked && !offlineHit,
+    detail: offlineHit
+      ? `提示：${clip(offlineHit, 110)}`
+      : offlineBlocked
+        ? '文件型工具无可脚本化示例，主按钮未就绪，断网场景不判'
+        : '断网后 6s 内页面无任何可见提示',
   });
 
   const shot = await page.screenshot('U1.6-recovery');
@@ -1381,6 +1486,7 @@ runners['U1.6'] = async (page) => {
       fix_hint: failed.length ? `补可见错误提示与恢复路径：${failed.map((f) => f.name).join('、')}` : '',
       artifact: shot,
       skip_reason: status === 'BLOCKED' ? 'blocked' : undefined,
+      offline_debug: offlineDebug,
     },
   );
 };
@@ -1764,7 +1870,7 @@ runners['B1.3'] = async (page) => {
       .slice(0, 6)
       .map((el) => {
         el.setAttribute('data-sitecheck-paywall-cta', '1');
-        el.scrollIntoView({ block: 'center', inline: 'center' });
+        el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
         const r = el.getBoundingClientRect();
         const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return {
@@ -1801,11 +1907,17 @@ runners['B1.3'] = async (page) => {
     const cards = [...document.querySelectorAll('[class*="plan" i], [class*="pricing" i], [class*="tier" i], [data-plan-code]')].filter(visible).length;
     const buttons = [...document.querySelectorAll('button, a[role="button"], a')].filter(visible)
       .map((el) => (el.textContent || '').trim())
-      .filter((t) => /(buy|purchase|unlock|subscribe|get started|choose|select)/i.test(t))
+      .filter((t) => /(buy|purchase|unlock|subscribe|get started|choose|select|sign[\\s-]*up|create\\s+(a\\s+)?(free\\s+)?account)/i.test(t))
       .slice(0, 5);
     return { prices: [...new Set(prices)].slice(0, 6), cards, buttons, url: location.pathname };
   `);
   let after = await snapshot();
+  // account.js 需要串行取 me → status → entitlement；1.8s 固定睡眠会在慢链路下
+  // 把「还没渲染」误记成「没有购买按钮」。等到购买控件出现，最多再观察 10s。
+  for (let i = 0; i < 20 && after.buttons.length === 0; i++) {
+    await sleep(500);
+    after = await snapshot();
+  }
   let how = '点击';
   if (after.prices.length === 0 && after.cards === 0 && cta[0].href) {
     // 点击可能被 cookie 横幅/浮层吃掉：退一步直接走 CTA 的 href（仍然是"CTA 可达"）
@@ -1834,7 +1946,7 @@ function emitAll(list) {
   } else {
     console.log(
       JSON.stringify(
-        { schema: 'site-check-browser-v1', site_id: siteId, origin, at: new Date().toISOString(), counts, results: list },
+        { schema: 'site-check-browser-v1', site_id: siteId, origin, at: new Date().toISOString(), test_sessions: TEST_SESSIONS, counts, results: list },
         null,
         2,
       ),
@@ -1845,6 +1957,8 @@ function emitAll(list) {
 
 function writeArtifacts(list) {
   for (const r of list) {
+    r.test_sessions = [...TEST_SESSIONS];
+    r.quota_probe = PROBE_TOKEN !== '';
     const file = path.join(checksDir, `${r.check_id}__${siteId}.json`);
     writeFileSync(file, `${JSON.stringify(r, null, 2)}\n`, 'utf8');
   }
@@ -1860,7 +1974,7 @@ function writeArtifacts(list) {
       const started = Date.now();
       let page = null;
       try {
-        page = await newPage(cdp);
+        page = await newPage(cdp, siteId);
         const r = await runners[checkId](page);
         r.duration_ms = Date.now() - started;
         out.push(r);
