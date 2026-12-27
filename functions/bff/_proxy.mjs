@@ -35,7 +35,7 @@ const DEFAULT_API_ORIGIN = 'https://api.guomeijiayu.com';
    2026-12-11: `health` is read-only but was missing from this set, so GET
    /bff/{site}/health was answered 405 -- deploy-status.php reported every CF Pages
    site as `not_live` for weeks while the sites were healthy. */
-const GET_PATHS = new Set(['account/me', 'billing/status', 'account/api-keys', 'entitlement', 'health', 'object/get', 'job/status']);
+const GET_PATHS = new Set(['account/me', 'billing/status', 'account/api-keys', 'entitlement', 'health', 'object/get', 'job/status', 'mcp/manifest']);
 
 /* Cookie allowlist. Two reasons to filter instead of passing everything through:
    1) privacy — analytics/third-party cookies on this origin have no business reaching the API;
