@@ -31,6 +31,15 @@ import { clearLocalIdentity } from '../../lib/storage/identity';
 import { trackPlanEvent } from '../../lib/telemetry/plan-events';
 import { appendAuditLog, diffDrivers, summarizeImport } from '../../lib/storage/audit-log';
 import { buildCsvTemplate } from '../../lib/storage/import-export';
+import {
+  buildDqfChainInput,
+  downloadDqfSnapshot,
+  readDqfScope,
+  restoreDqfSnapshot,
+  saveDqfScope,
+  type DqfChainInput,
+  type DqfChainState,
+} from '../../lib/chain/dqf';
 import DriverCard from './DriverCard';
 import EmptyState from './EmptyState';
 import FleetSummary from './FleetSummary';
@@ -220,6 +229,8 @@ export default function TrackerApp() {
   // 在放行前直接返回空 —— 不能"先算出来再藏起来"，那等于 gate 没接。
   // 403 由 S25 已落的 paywall-403.js 画付费墙（两个错误码分开），这里不改 UI。
   const [computeGateOk, setComputeGateOk] = useState(false);
+  const [chainSnapshot, setChainSnapshot] = useState<DqfChainState | null>(null);
+  const [chainScope, setChainScope] = useState<string | null>(null);
   // 计费点（T4.1，2026-12-16）：从"页面加载就扣一次"改成"每次主动计算扣一次"。
   //
   // 为什么必须改：按会话去重时，一个标签页一天只计 1 次，而真实用户一天通常只开一个
@@ -227,7 +238,7 @@ export default function TrackerApp() {
   // 现在每次"真实计算"（加一个司机 / 导入 / 保存示例）换一个 `X-Usage-Id` 并问一次
   // `/check`；同一个 id 刷新页面不重复计费（服务端 quota_once 去重）。
   const gateSeq = useRef(0);
-  const requestGate = useCallback(async (usageId: string): Promise<boolean> => {
+  const requestGate = useCallback(async (usageId: string, chainInput?: DqfChainInput): Promise<boolean> => {
     if (typeof fetch !== 'function') return false;
     const seq = ++gateSeq.current;
     try {
@@ -239,13 +250,21 @@ export default function TrackerApp() {
           ...(usageId ? { 'X-Usage-Id': usageId, 'X-Session-Id': usageId } : {}),
         },
         credentials: 'same-origin',
-        body: JSON.stringify({ site_id: SITE_ID }),
+        body: JSON.stringify({ site_id: SITE_ID, ...(chainInput ? { chain_state: chainInput } : {}) }),
       });
       // 连点两次时只认最后一次响应：旧响应晚到不该把已放行的闸门重新关上。
       if (seq !== gateSeq.current) return false;
       if (resp.ok) {
-        setComputeGateOk(true);
-        return true;
+        const envelope = await resp.json() as {
+          data?: { allowed?: boolean; chain_state?: DqfChainState; scope_key?: string };
+        };
+        const scopeKey = envelope.data?.scope_key ?? null;
+        saveDqfScope(scopeKey);
+        setChainScope(scopeKey);
+        if (chainInput && envelope.data?.chain_state) setChainSnapshot(envelope.data.chain_state);
+        const allowed = envelope.data?.allowed !== false;
+        setComputeGateOk(allowed);
+        return allowed;
       }
       setComputeGateOk(false);
       return false;
@@ -363,6 +382,14 @@ export default function TrackerApp() {
     if (prefill.invalidCount > 0) setPrefillInvalid(true);
     if (prefill.driver) {
       setDraft(prefill.driver);
+    }
+
+    const savedScope = readDqfScope();
+    if (savedScope) {
+      setChainScope(savedScope);
+      void restoreDqfSnapshot(savedScope).then((snapshot) => {
+        if (snapshot) setChainSnapshot(snapshot);
+      });
     }
 
     // 有"要算的东西"（已保存的司机 / URL 预填草稿）才在打开时问闸门：
@@ -502,6 +529,16 @@ export default function TrackerApp() {
     );
   }, [showToast]);
 
+  const handleDeliver = useCallback(async (kind: 'json' | 'csv') => {
+    if (!chainScope) return;
+    try {
+      await downloadDqfSnapshot(kind, chainScope);
+      showToast(`Derived status ${kind.toUpperCase()} downloaded. No driver labels or dates are included.`);
+    } catch {
+      showToast('Could not download the derived status snapshot. Recalculate and try again.');
+    }
+  }, [chainScope, showToast]);
+
   const handleDownloadTemplate = useCallback(() => {
     const ok = downloadText('dqf-tracker-template.csv', buildCsvTemplate(), 'text/csv');
     showToast(
@@ -545,6 +582,7 @@ export default function TrackerApp() {
     setSavedRulesVersion(null);
     setDrivers([]);
     setDraft(null);
+    setChainSnapshot(null);
     setClearOpen(false);
     setSavedAt(null);
     setSaveState('idle');
@@ -578,6 +616,16 @@ export default function TrackerApp() {
     }
     return map;
   }, [drivers, today, computeGateOk]);
+
+  useEffect(() => {
+    if (!computeGateOk || !today || drivers.length === 0 || driverResults.size === 0) return;
+    const input = buildDqfChainInput(drivers, today);
+    const timer = window.setTimeout(() => {
+      // 同一 usage_id 由服务端 consumeOnce 去重；这里只同步计算后的安全派生状态。
+      void requestGate(ensureUsageId(), input);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [computeGateOk, driverResults, drivers, requestGate, today]);
 
   const draftResults = useMemo(() => {
     if (!computeGateOk || !draft || !today) return [];
@@ -777,6 +825,10 @@ export default function TrackerApp() {
             onImport={() => setImportOpen(true)}
             onClear={() => setClearOpen(true)}
             onDownloadTemplate={handleDownloadTemplate}
+            chainScope={chainScope}
+            serverItemCount={chainSnapshot?.items.length ?? 0}
+            onDeliverJson={() => void handleDeliver('json')}
+            onDeliverCsv={() => void handleDeliver('csv')}
           />
           <AuditLogPanel entries={auditLog} />
         </>

@@ -31,11 +31,12 @@ const jsonLd = [
 <LegalLayout title={title} description={description} path={path} updated="2026-11-27" jsonLd={jsonLd}>
   <h2>Summary</h2>
   <p>
-    The DQF Expiration Tracker is a free, single-page tool. The driver labels and dates you enter are
-    stored in your browser's localStorage and are never uploaded. Before you choose, we only make a
-    minimal anonymous page-visit count without identifiers or storage. Accepting enables detailed
-    usage analytics; rejecting stops usage analytics requests. The tracker works the same either way.
-    You can export a JSON backup or delete your data at any time.
+    The DQF Expiration Tracker is a free, single-page tool. The driver labels and exact dates you enter are
+    stored in your browser's localStorage and are never uploaded. After the access gate and local calculation,
+    only derived rule IDs, status/time-window enums, counts, and an irreversible snapshot key are sent to the API.
+    Before you choose, we only make a minimal anonymous page-visit count without identifiers or storage.
+    Accepting enables detailed usage analytics; rejecting stops usage analytics requests. The tracker works the same either way.
+    You can export a JSON backup or delete your local driver data at any time.
   </p>
 
   <h2>What this build stores in your browser</h2>
@@ -93,7 +94,7 @@ const jsonLd = [
     <li>No advertising, social, or third-party analytics script is loaded.</li>
     <li>No payment information is collected. Payments are not available in this build.</li>
     <li>No email reminders are available in this build.</li>
-    <li>No driver data is sent to a server for calculation. The calculation runs in your browser.</li>
+    <li>No driver labels, UUIDs, document contents, or exact dates are sent to the server. The calculation runs in your browser; only the derived status snapshot described above is sent afterward.</li>
   </ul>
   <p>
     The static site and API may be delivered by hosting providers that keep standard access logs,
@@ -107,7 +108,9 @@ const jsonLd = [
     The data lives in the browser profile you use. It stays there until you delete it, clear the
     browser's site data, or the browser removes it under its own storage policies. It is not synced
     between browsers, devices, or profiles. If you use private browsing, the browser may discard
-    localStorage when the private session ends.
+    localStorage when the private session ends. The separate server-side derived status snapshot is retained
+    for up to 90 days so this tab can restore rule/status/window state and request JSON or CSV delivery. It cannot
+    reconstruct a driver label, UUID, document, or exact date.
   </p>
   <p>
     If the browser blocks localStorage, the tracker switches to memory mode and shows a persistent

@@ -9,6 +9,10 @@ interface Props {
   onImport: () => void;
   onClear: () => void;
   onDownloadTemplate: () => void;
+  chainScope: string | null;
+  serverItemCount: number;
+  onDeliverJson: () => void;
+  onDeliverCsv: () => void;
 }
 
 function savedTime(value: string | null): string {
@@ -29,6 +33,10 @@ export default function DataToolbar({
   onImport,
   onClear,
   onDownloadTemplate,
+  chainScope,
+  serverItemCount,
+  onDeliverJson,
+  onDeliverCsv,
 }: Props) {
   return (
     <section className="data-toolbar" aria-labelledby="saved-data-title">
@@ -52,10 +60,17 @@ export default function DataToolbar({
         <button type="button" className="btn btn--ghost btn--small" onClick={onClear} disabled={driverCount === 0}>
           Clear all driver data
         </button>
+        <button type="button" className="btn btn--ghost btn--small" onClick={onDeliverJson} disabled={!chainScope}>
+          Derived status JSON
+        </button>
+        <button type="button" className="btn btn--ghost btn--small" onClick={onDeliverCsv} disabled={!chainScope}>
+          Derived status CSV
+        </button>
       </div>
       <p className="data-note">
         Back up to a JSON file before clearing browser data. A backup contains the driver labels and
-        dates you entered, so keep the file somewhere private.
+        dates you entered, so keep the file somewhere private. The server snapshot contains only
+        {serverItemCount > 0 ? ` ${serverItemCount} ` : ' '}rule/status/window entries — never driver labels, UUIDs, or exact dates.
       </p>
     </section>
   );
