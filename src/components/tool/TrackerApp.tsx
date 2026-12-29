@@ -718,6 +718,7 @@ export default function TrackerApp() {
           : 'Imported into memory only. Local storage is blocked.',
       );
       // 导入 = 一次真实计算（导入的司机马上要算到期日）：换 id 再问闸门。
+      if (store.drivers.length > 1 && window.VR && typeof window.VR.batchStarted === 'function') { window.VR.batchStarted('dqf-tracker'); }
       if (store.drivers.length > 0) {
         void requestGate(rotateUsageId());
       }

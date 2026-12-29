@@ -359,6 +359,7 @@
           return;
         }
         saveDqfScope(item.scope_key);
+        if (window.VR && typeof window.VR.contextReused === 'function') { window.VR.contextReused('dqf-tracker'); }
         document.dispatchEvent(new CustomEvent('dqf:snapshot-restored', {
           detail: { scopeKey: item.scope_key, chainState },
         }));
@@ -452,6 +453,7 @@
       note(els.exportStatus, `Delivering the derived status as ${kind.toUpperCase()}…`, 'info');
       try {
         await downloadDqfSnapshot(kind, scope);
+        if (window.VR && typeof window.VR.exported === 'function') { window.VR.exported('dqf-tracker'); }
         note(els.exportStatus, `Derived status ${kind.toUpperCase()} downloaded — no driver labels or dates are included.`, 'info');
       } catch (error) {
         note(els.exportStatus, describeError(error, `Could not deliver the ${kind.toUpperCase()} snapshot`), 'error');
