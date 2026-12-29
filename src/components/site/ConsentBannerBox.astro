@@ -31,16 +31,20 @@
   const reject = document.getElementById('dqf-consent-reject');
 
   if (box && accept && reject) {
-    const stored = window.VR.debug().consentMode;
+    // SDK 是 `/bff/js/vr-dqf-tracker.js` 外部脚本：被 CSP/网络拦掉时 `window.VR` 还不存在，
+    // 直接 `.debug()` 会在首屏抛 TypeError（2026-12-29 X1.4 实测 pageerror）。
+    // 拿不到 SDK 就按"未表态"处理并给可点按钮，埋点降级不影响主流程。
+    const vr = window.VR;
+    const stored = vr && typeof vr.debug === 'function' ? vr.debug().consentMode : 'unset';
     if (stored === 'unset') {
       box.hidden = false;   // 首屏直接问，不等任何交互
     }
     accept.addEventListener('click', () => {
-      window.VR.setConsent(true);
+      if (window.VR && typeof window.VR.setConsent === 'function') window.VR.setConsent(true);
       box.hidden = true;
     });
     reject.addEventListener('click', () => {
-      window.VR.setConsent(false);
+      if (window.VR && typeof window.VR.setConsent === 'function') window.VR.setConsent(false);
       box.hidden = true;
     });
 
