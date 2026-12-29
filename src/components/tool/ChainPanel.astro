@@ -129,7 +129,7 @@
     <div class="chain-status" id="vr-recheck-status" role="status" aria-live="polite"></div>
   </div>
 
-  <div class="chain-block">
+  <div class="chain-block" id="vr-plan-block" hidden>
     <h4 class="chain-block-title" id="vr-upgrade-title">Plan</h4>
     <div class="data-actions">
       <a class="btn btn--ghost btn--small" id="vr-upgrade" href="/pricing" aria-describedby="vr-upgrade-hint">
@@ -259,6 +259,10 @@
       }
 
       const canUseSnapshot = Boolean(state.scope);
+      // 升级入口只在"已经有服务端快照"之后出现：首屏就把"View plans"摆出来等于向还没用过工具的人
+      // 兜售，也是 X1.4 `entry_hidden_initially` 判红的原因（2026-12-29 实测）。
+      const planBlock = q('vr-plan-block');
+      if (planBlock) planBlock.hidden = !canUseSnapshot;
       const notifyReason = canUseSnapshot
         ? ''
         : 'Add a driver first: the reminder is tied to a server snapshot, and none is stored yet.';
