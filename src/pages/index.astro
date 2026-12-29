@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Hero from '../components/tool/Hero.astro';
 import StaticSampleCard from '../components/tool/StaticSampleCard.astro';
 import TrackerApp from '../components/tool/TrackerApp';
+import ChainPanel from '../components/tool/ChainPanel.astro';
 import RuleTable from '../components/tool/RuleTable.astro';
 import HowItWorks from '../components/tool/HowItWorks.astro';
 import WhyItMatters from '../components/tool/WhyItMatters.astro';
@@ -111,6 +112,9 @@ const organizationJsonLd = {
       <div class="notranslate" translate="no">
         <TrackerApp client:load />
       </div>
+      {/* 链能力入口（历史/续跑、订阅、退订、复检、升级）：必须在 React 岛外，
+          X1.1 静态对账只认 .astro/.js 源码里的选择器，且入口不能等 hydrate。 */}
+      <ChainPanel />
       <noscript>
         <div class="noscript-note">
           <h3>Enable JavaScript to use the tracker</h3>

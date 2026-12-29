@@ -33,13 +33,13 @@ import { appendAuditLog, diffDrivers, summarizeImport } from '../../lib/storage/
 import { buildCsvTemplate } from '../../lib/storage/import-export';
 import {
   buildDqfChainInput,
-  downloadDqfSnapshot,
   readDqfScope,
   restoreDqfSnapshot,
   saveDqfScope,
   type DqfChainInput,
   type DqfChainState,
 } from '../../lib/chain/dqf';
+import { ensureUsageId, rotateUsageId } from '../../lib/chain/usage';
 import DriverCard from './DriverCard';
 import EmptyState from './EmptyState';
 import FleetSummary from './FleetSummary';
@@ -173,38 +173,8 @@ function driverLabel(driver: DriverRecord, index: number): string {
 
 /**
  * 用量标识（T4.1）：一个 id = 一次"主动计算"。
- * 同一个 id 刷新不重复计费，所以**刷新复用、每次真实计算轮换**。
- * 存 sessionStorage 而非 localStorage：关掉标签页就该换新的 ——
- * 跨标签页共享"一次计算"没有业务含义，还会让两个窗口互相吃掉对方的额度。
+ * 实现搬进 `lib/chain/usage`，因为 `#vr-recheck` 入口在 React 岛外也要用同一把钥匙。
  */
-const USAGE_KEY = 'dqf:usage-id';
-
-function newUsageId(): string {
-  return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-}
-
-function ensureUsageId(): string {
-  try {
-    let v = window.sessionStorage.getItem(USAGE_KEY);
-    if (!v) {
-      v = newUsageId();
-      window.sessionStorage.setItem(USAGE_KEY, v);
-    }
-    return v;
-  } catch {
-    return '';
-  }
-}
-
-function rotateUsageId(): string {
-  try {
-    const v = newUsageId();
-    window.sessionStorage.setItem(USAGE_KEY, v);
-    return v;
-  } catch {
-    return '';
-  }
-}
 
 export default function TrackerApp() {
   const [drivers, setDrivers] = useState<DriverRecord[]>([]);
@@ -230,7 +200,6 @@ export default function TrackerApp() {
   // 403 由 S25 已落的 paywall-403.js 画付费墙（两个错误码分开），这里不改 UI。
   const [computeGateOk, setComputeGateOk] = useState(false);
   const [chainSnapshot, setChainSnapshot] = useState<DqfChainState | null>(null);
-  const [chainScope, setChainScope] = useState<string | null>(null);
   // 计费点（T4.1，2026-12-16）：从"页面加载就扣一次"改成"每次主动计算扣一次"。
   //
   // 为什么必须改：按会话去重时，一个标签页一天只计 1 次，而真实用户一天通常只开一个
@@ -260,7 +229,6 @@ export default function TrackerApp() {
         };
         const scopeKey = envelope.data?.scope_key ?? null;
         saveDqfScope(scopeKey);
-        setChainScope(scopeKey);
         if (chainInput && envelope.data?.chain_state) setChainSnapshot(envelope.data.chain_state);
         const allowed = envelope.data?.allowed !== false;
         setComputeGateOk(allowed);
@@ -386,7 +354,6 @@ export default function TrackerApp() {
 
     const savedScope = readDqfScope();
     if (savedScope) {
-      setChainScope(savedScope);
       void restoreDqfSnapshot(savedScope).then((snapshot) => {
         if (snapshot) setChainSnapshot(snapshot);
       });
@@ -430,6 +397,19 @@ export default function TrackerApp() {
       if (key !== STORAGE_KEY) return;
       setCrossTab(true);
     });
+  }, []);
+
+  // 能力入口（#vr-history 续跑 / #vr-recheck 复检）在 React 岛外：它们换了服务端快照后
+  // 用这个事件回灌本岛状态，`Saved data` 面板里的条目数才不会停在上一份快照上。
+  useEffect(() => {
+    const onRestored = (event: Event) => {
+      const detail = (event as CustomEvent<{ scopeKey?: string; chainState?: DqfChainState | null }>).detail;
+      if (!detail || !detail.scopeKey) return;
+      saveDqfScope(detail.scopeKey);
+      if (detail.chainState) setChainSnapshot(detail.chainState);
+    };
+    document.addEventListener('dqf:snapshot-restored', onRestored);
+    return () => document.removeEventListener('dqf:snapshot-restored', onRestored);
   }, []);
 
   useEffect(() => {
@@ -528,16 +508,6 @@ export default function TrackerApp() {
       ok ? 'JSON backup downloaded.' : 'Could not create the download. Try another browser.',
     );
   }, [showToast]);
-
-  const handleDeliver = useCallback(async (kind: 'json' | 'csv') => {
-    if (!chainScope) return;
-    try {
-      await downloadDqfSnapshot(kind, chainScope);
-      showToast(`Derived status ${kind.toUpperCase()} downloaded. No driver labels or dates are included.`);
-    } catch {
-      showToast('Could not download the derived status snapshot. Recalculate and try again.');
-    }
-  }, [chainScope, showToast]);
 
   const handleDownloadTemplate = useCallback(() => {
     const ok = downloadText('dqf-tracker-template.csv', buildCsvTemplate(), 'text/csv');
@@ -825,10 +795,7 @@ export default function TrackerApp() {
             onImport={() => setImportOpen(true)}
             onClear={() => setClearOpen(true)}
             onDownloadTemplate={handleDownloadTemplate}
-            chainScope={chainScope}
             serverItemCount={chainSnapshot?.items.length ?? 0}
-            onDeliverJson={() => void handleDeliver('json')}
-            onDeliverCsv={() => void handleDeliver('csv')}
           />
           <AuditLogPanel entries={auditLog} />
         </>

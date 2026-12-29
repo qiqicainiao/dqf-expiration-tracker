@@ -1,0 +1,515 @@
+---
+/**
+ * 链能力入口（体验契约 §4.4）—— 历史/续跑、订阅/退订、复检、升级。
+ *
+ * 为什么是 Astro + 原生模块，而不是放进 React 岛：
+ *   ① X1.1 静态对账（scripts/checks/chain-ui-parity.mjs）只在 .astro/.js 源码里找选择器，
+ *      .tsx 里的 id 对它是不可见的（写了也不算数）；
+ *   ② 入口不能依赖 React 是否已 hydrate —— 快照面板在岛外也要能点。
+ * 导出（#vr-export / #vr-export-csv）也从 Saved data 面板搬到这里：交付的是**服务端快照**，
+ * 与 object/notify/recheck 属同一组能力，放在一起才不会出现"两个面板各说一套"。
+ *
+ * 全部入口都发真实请求，缺前置数据时 aria-disabled 并在 hint 里写明原因，绝不伪造成功。
+ */
+---
+<section class="data-toolbar chain-panel" aria-labelledby="chain-panel-title">
+  <div class="data-toolbar-head">
+    <h3 id="chain-panel-title">Server snapshot &amp; reminders</h3>
+    <p class="data-meta" id="vr-scope-meta">Reading the saved scope key…</p>
+  </div>
+
+  <div class="chain-block">
+    <h4 class="chain-block-title" id="vr-history-title">History</h4>
+    <div class="data-actions">
+      <button
+        type="button"
+        class="btn btn--ghost btn--small"
+        id="vr-history"
+        aria-describedby="vr-history-hint"
+      >
+        Load saved snapshots
+      </button>
+    </div>
+    <p class="data-note" id="vr-history-hint">
+      Lists the derived-status snapshots the server holds for this browser or account, then restores
+      one so the tracker and the export buttons point at the same scope key.
+    </p>
+    <div class="chain-status" id="vr-history-status" role="status" aria-live="polite"></div>
+    <ul class="chain-list" id="vr-history-list" hidden></ul>
+  </div>
+
+  <div class="chain-block">
+    <h4 class="chain-block-title" id="vr-notify-title">Deadline reminders</h4>
+    <label class="chain-label" for="vr-subscribe-email">Email for the reminder</label>
+    <input
+      class="field-input"
+      id="vr-subscribe-email"
+      type="email"
+      inputmode="email"
+      autocomplete="email"
+      placeholder="you@example.com"
+      aria-describedby="vr-notify-hint"
+    />
+    <div class="data-actions">
+      <button
+        type="button"
+        class="btn btn--ghost btn--small"
+        id="vr-subscribe"
+        aria-describedby="vr-notify-hint"
+        aria-disabled="true"
+      >
+        Email me deadline reminders
+      </button>
+    </div>
+    <label class="chain-label" for="vr-unsub-token">Unsubscribe token</label>
+    <input
+      class="field-input"
+      id="vr-unsub-token"
+      type="text"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="32-character token from the reminder email"
+      aria-describedby="vr-notify-hint"
+    />
+    <div class="data-actions">
+      <button
+        type="button"
+        class="btn btn--ghost btn--small"
+        id="vr-unsubscribe"
+        aria-describedby="vr-notify-hint"
+        aria-disabled="true"
+      >
+        Stop reminders
+      </button>
+    </div>
+    <p class="data-note" id="vr-notify-hint"></p>
+    <div class="chain-status" id="vr-notify-status" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="chain-block">
+    <h4 class="chain-block-title" id="vr-export-title">Export</h4>
+    <div class="data-actions">
+      <button
+        type="button"
+        class="btn btn--ghost btn--small"
+        id="vr-export"
+        aria-describedby="vr-export-hint"
+        aria-disabled="true"
+      >
+        Derived status JSON
+      </button>
+      <button
+        type="button"
+        class="btn btn--ghost btn--small"
+        id="vr-export-csv"
+        aria-describedby="vr-export-hint"
+        aria-disabled="true"
+      >
+        Derived status CSV
+      </button>
+    </div>
+    <p class="data-note" id="vr-export-hint"></p>
+    <div class="chain-status" id="vr-export-status" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="chain-block">
+    <h4 class="chain-block-title" id="vr-recheck-title">Recheck</h4>
+    <div class="data-actions">
+      <button
+        type="button"
+        class="btn btn--ghost btn--small"
+        id="vr-recheck"
+        aria-describedby="vr-recheck-hint"
+        aria-disabled="true"
+      >
+        Recheck now
+      </button>
+    </div>
+    <p class="data-note" id="vr-recheck-hint"></p>
+    <div class="chain-status" id="vr-recheck-status" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="chain-block">
+    <h4 class="chain-block-title" id="vr-upgrade-title">Plan</h4>
+    <div class="data-actions">
+      <a class="btn btn--ghost btn--small" id="vr-upgrade" href="/pricing" aria-describedby="vr-upgrade-hint">
+        View plans
+      </a>
+    </div>
+    <p class="data-note" id="vr-upgrade-hint">
+      Plan options and billing live on the pricing page; no price is shown here.
+    </p>
+  </div>
+</section>
+
+<script>
+  import { todayDateOnly } from '../../lib/calc/date';
+  import { ensureUsageId } from '../../lib/chain/usage';
+  import {
+    buildDqfChainInput,
+    downloadDqfSnapshot,
+    fetchDqfSnapshot,
+    listDqfSnapshots,
+    readDqfScope,
+    recheckDqfSnapshot,
+    saveDqfScope,
+    subscribeDqfReminder,
+    unsubscribeDqfReminder,
+  } from '../../lib/chain/dqf';
+  import { loadStore } from '../../lib/storage/store';
+
+  const TOKEN_PATTERN = /^[0-9a-f]{32}$/;
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const HISTORY_LIMIT = 10;
+
+  const panel = document.getElementById('vr-history') ? document.querySelector('.chain-panel') : null;
+  if (panel) start(panel);
+
+  function start(root) {
+    const q = (id) => document.getElementById(id);
+    const els = {
+      meta: q('vr-scope-meta'),
+      history: q('vr-history'),
+      historyStatus: q('vr-history-status'),
+      historyList: q('vr-history-list'),
+      email: q('vr-subscribe-email'),
+      subscribe: q('vr-subscribe'),
+      unsubscribe: q('vr-unsubscribe'),
+      token: q('vr-unsub-token'),
+      notifyStatus: q('vr-notify-status'),
+      notifyHint: q('vr-notify-hint'),
+      exportJson: q('vr-export'),
+      exportCsv: q('vr-export-csv'),
+      exportHint: q('vr-export-hint'),
+      exportStatus: q('vr-export-status'),
+      recheck: q('vr-recheck'),
+      recheckStatus: q('vr-recheck-status'),
+      recheckHint: q('vr-recheck-hint'),
+    };
+    if (!els.history || !els.subscribe || !els.unsubscribe || !els.recheck) return;
+
+    const state = { scope: readDqfScope(), savedDrivers: 0, token: '', busy: {} };
+
+    function note(node, text, tone) {
+      if (!node) return;
+      node.textContent = text || '';
+      if (tone === 'error') node.setAttribute('data-tone', 'error');
+      else node.removeAttribute('data-tone');
+    }
+
+    /** aria-disabled 而不是 disabled：入口仍可聚焦，键盘用户能听到原因。 */
+    function gate(button, enabled, reason) {
+      if (!button) return;
+      button.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+      if (reason) button.setAttribute('title', reason);
+      else button.removeAttribute('title');
+    }
+
+    function isOff(button) {
+      return button.getAttribute('aria-disabled') === 'true';
+    }
+
+    function setBusy(name, button, busy) {
+      state.busy[name] = busy;
+      if (!button) return;
+      if (busy) button.setAttribute('data-loading', 'true');
+      else button.removeAttribute('data-loading');
+    }
+
+    function describeError(error, fallback) {
+      const code = error && error.code ? String(error.code) : '';
+      switch (code) {
+        case 'QUOTA_BLOCKED':
+        case 'UNLOCK_REQUIRED':
+          return 'Daily free limit reached — the paywall has the upgrade options.';
+        case 'capability_disabled':
+          return 'This site has that capability turned off.';
+        case 'object_not_found':
+          return 'The server has no snapshot under that scope key.';
+        case 'invalid_unsubscribe_token':
+          return 'That unsubscribe token is not valid.';
+        case 'RATE_LIMITED':
+          return 'Too many requests — wait a minute and try again.';
+        case 'identity_unavailable':
+          return 'The server could not identify this browser. Reload and try again.';
+        case 'storage_unavailable':
+          return 'Server storage is temporarily unavailable. Try again later.';
+        default:
+          return code ? `${fallback} (${code}).` : `${fallback}.`;
+      }
+    }
+
+    function formatWhen(value) {
+      const text = String(value || '').replace(' ', 'T');
+      const date = new Date(text);
+      if (Number.isNaN(date.getTime())) return 'recently';
+      return date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    /** 前置条件每次都从真实状态重算（sessionStorage 的 scope + 本地存储的司机数）。 */
+    function refresh() {
+      state.scope = readDqfScope();
+      const stored = loadStore();
+      state.savedDrivers = stored && stored.status === 'ok' ? stored.store.drivers.length : 0;
+
+      if (els.meta) {
+        els.meta.textContent = state.scope
+          ? `Scope key ${state.scope.slice(0, 8)}… · derived status only, kept 90 days.`
+          : 'No server snapshot yet — the tracker saves one after the first calculation.';
+      }
+
+      const canUseSnapshot = Boolean(state.scope);
+      const notifyReason = canUseSnapshot
+        ? ''
+        : 'Add a driver first: the reminder is tied to a server snapshot, and none is stored yet.';
+      if (els.notifyHint) {
+        els.notifyHint.textContent = [
+          notifyReason,
+          'We email one reminder a day. The unsubscribe token is in that email, and it is kept in this tab only — never in browser storage.',
+        ].filter(Boolean).join(' ');
+      }
+      gate(els.subscribe, canUseSnapshot && !state.busy.subscribe, notifyReason);
+      const token = currentToken();
+      gate(els.unsubscribe, Boolean(token) && !state.busy.unsubscribe,
+        token ? '' : 'Subscribe first (or paste the token from the reminder email) — unsubscribing needs that token.');
+
+      const exportReason = canUseSnapshot
+        ? ''
+        : 'Export needs a server snapshot first: add a driver and let the tracker compute once.';
+      if (els.exportHint) {
+        els.exportHint.textContent = exportReason
+          || 'Asks the server to deliver the derived-status snapshot stored under the current scope key — never driver labels or exact dates.';
+      }
+      gate(els.exportJson, canUseSnapshot && !state.busy.export, exportReason);
+      gate(els.exportCsv, canUseSnapshot && !state.busy.export, exportReason);
+
+      const canRecheck = canUseSnapshot && state.savedDrivers > 0;
+      const recheckReason = canRecheck
+        ? ''
+        : state.savedDrivers === 0
+          ? 'Recheck needs at least one saved driver in this browser.'
+          : 'Recheck needs a server snapshot: add a driver and let the tracker compute once.';
+      if (els.recheckHint) {
+        els.recheckHint.textContent = recheckReason
+          || 'Sends the same derived facts to the server again and reports whether the scope key is still the one the snapshot was stored under.';
+      }
+      gate(els.recheck, canRecheck && !state.busy.recheck, recheckReason);
+    }
+
+    function currentToken() {
+      const typed = (els.token && els.token.value ? els.token.value : '').trim().toLowerCase();
+      return TOKEN_PATTERN.test(typed) ? typed : state.token;
+    }
+
+    async function loadHistory() {
+      if (state.busy.history || !els.history) return;
+      setBusy('history', els.history, true);
+      note(els.historyStatus, 'Loading saved snapshots…', 'info');
+      try {
+        const items = await listDqfSnapshots();
+        renderHistory(items);
+      } catch (error) {
+        els.historyList.hidden = true;
+        note(els.historyStatus, describeError(error, 'Could not load the snapshot list'), 'error');
+      } finally {
+        setBusy('history', els.history, false);
+        refresh();
+      }
+    }
+
+    function renderHistory(items) {
+      els.historyList.textContent = '';
+      if (!items.length) {
+        els.historyList.hidden = true;
+        note(els.historyStatus, 'No snapshot is stored on the server for this browser or account yet.', 'info');
+        return;
+      }
+      items.slice(0, HISTORY_LIMIT).forEach((item) => {
+        const row = document.createElement('li');
+        const meta = document.createElement('span');
+        meta.className = 'chain-item-meta';
+        meta.textContent = `${formatWhen(item.updated_at)} · scope ${String(item.scope_key).slice(0, 8)}…`;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn--ghost btn--small';
+        button.textContent = item.scope_key === state.scope ? 'Resume (current)' : 'Resume';
+        button.setAttribute(
+          'aria-label',
+          `Resume the snapshot saved ${formatWhen(item.updated_at)} (scope ${String(item.scope_key).slice(0, 8)})`,
+        );
+        button.addEventListener('click', () => { void resumeSnapshot(item, button); });
+        row.append(meta, button);
+        els.historyList.appendChild(row);
+      });
+      els.historyList.hidden = false;
+      note(els.historyStatus, `${items.length} snapshot${items.length === 1 ? '' : 's'} available.`, 'info');
+    }
+
+    async function resumeSnapshot(item, button) {
+      setBusy('resume', button, true);
+      note(els.historyStatus, 'Restoring that snapshot…', 'info');
+      try {
+        const chainState = await fetchDqfSnapshot(item.scope_key);
+        if (!chainState) {
+          note(els.historyStatus, 'That snapshot is no longer on the server (retention is 90 days).', 'error');
+          return;
+        }
+        saveDqfScope(item.scope_key);
+        document.dispatchEvent(new CustomEvent('dqf:snapshot-restored', {
+          detail: { scopeKey: item.scope_key, chainState },
+        }));
+        note(
+          els.historyStatus,
+          `Restored ${chainState.items.length} derived entr${chainState.items.length === 1 ? 'y' : 'ies'} · next due window ${String(chainState.next_due_window).replace('_', '-')}.`,
+          'info',
+        );
+      } catch (error) {
+        note(els.historyStatus, describeError(error, 'Could not restore that snapshot'), 'error');
+      } finally {
+        setBusy('resume', button, false);
+        refresh();
+      }
+    }
+
+    async function subscribe() {
+      if (isOff(els.subscribe) || state.busy.subscribe) {
+        note(els.notifyStatus, els.subscribe.getAttribute('title') || 'Add a driver first.', 'error');
+        return;
+      }
+      const email = (els.email && els.email.value ? els.email.value : '').trim();
+      if (!EMAIL_PATTERN.test(email)) {
+        note(els.notifyStatus, 'Enter an email address that can receive the reminder.', 'error');
+        if (els.email) els.email.focus();
+        return;
+      }
+      setBusy('subscribe', els.subscribe, true);
+      note(els.notifyStatus, 'Saving the reminder…', 'info');
+      try {
+        const data = await subscribeDqfReminder(email, state.scope || '');
+        const issued = data && data.subscription ? data.subscription.unsub_token : '';
+        if (issued && TOKEN_PATTERN.test(issued)) {
+          state.token = issued;
+          if (els.token) els.token.value = issued;
+        }
+        note(
+          els.notifyStatus,
+          data && data.created
+            ? 'Reminders are on for the address you entered — one email a day at most.'
+            : data && data.reactivated
+              ? 'Reminders are on again for the address you entered.'
+              : 'That address already has reminders on; the existing subscription was reused.',
+          'info',
+        );
+      } catch (error) {
+        note(els.notifyStatus, describeError(error, 'Could not save the reminder'), 'error');
+      } finally {
+        setBusy('subscribe', els.subscribe, false);
+        refresh();
+      }
+    }
+
+    async function unsubscribe() {
+      const token = currentToken();
+      if (!token || state.busy.unsubscribe) {
+        note(els.notifyStatus, 'Subscribe first, or paste the token from the reminder email.', 'error');
+        return;
+      }
+      setBusy('unsubscribe', els.unsubscribe, true);
+      note(els.notifyStatus, 'Stopping the reminder…', 'info');
+      try {
+        const data = await unsubscribeDqfReminder(token);
+        state.token = '';
+        if (els.token) els.token.value = '';
+        note(
+          els.notifyStatus,
+          `Reminders stopped for ${data && data.channel ? data.channel : 'this channel'} — status ${data && data.status ? data.status : 'canceled'}.`,
+          'info',
+        );
+      } catch (error) {
+        note(els.notifyStatus, describeError(error, 'Could not stop the reminder'), 'error');
+      } finally {
+        setBusy('unsubscribe', els.unsubscribe, false);
+        refresh();
+      }
+    }
+
+    async function deliver(kind) {
+      const button = kind === 'csv' ? els.exportCsv : els.exportJson;
+      if (!button || isOff(button) || state.busy.export) {
+        note(els.exportStatus, button && button.getAttribute('title') ? button.getAttribute('title') : 'Export needs a server snapshot first.', 'error');
+        return;
+      }
+      const scope = readDqfScope();
+      if (!scope) {
+        note(els.exportStatus, 'Export needs a server snapshot first: add a driver and let the tracker compute once.', 'error');
+        return;
+      }
+      setBusy('export', button, true);
+      note(els.exportStatus, `Delivering the derived status as ${kind.toUpperCase()}…`, 'info');
+      try {
+        await downloadDqfSnapshot(kind, scope);
+        note(els.exportStatus, `Derived status ${kind.toUpperCase()} downloaded — no driver labels or dates are included.`, 'info');
+      } catch (error) {
+        note(els.exportStatus, describeError(error, `Could not deliver the ${kind.toUpperCase()} snapshot`), 'error');
+      } finally {
+        setBusy('export', button, false);
+        refresh();
+      }
+    }
+
+    async function recheck() {
+      if (isOff(els.recheck) || state.busy.recheck) {
+        note(els.recheckStatus, els.recheck.getAttribute('title') || 'Recheck is not available yet.', 'error');
+        return;
+      }
+      const stored = loadStore();
+      if (!stored || stored.status !== 'ok' || stored.store.drivers.length === 0) {
+        note(els.recheckStatus, 'Recheck needs at least one saved driver in this browser.', 'error');
+        return;
+      }
+      const previous = readDqfScope();
+      const input = buildDqfChainInput(stored.store.drivers, todayDateOnly());
+      setBusy('recheck', els.recheck, true);
+      note(els.recheckStatus, 'Rechecking the derived status…', 'info');
+      try {
+        const result = await recheckDqfSnapshot(input, ensureUsageId());
+        if (result.scopeKey) {
+          saveDqfScope(result.scopeKey);
+          if (result.chainState) {
+            document.dispatchEvent(new CustomEvent('dqf:snapshot-restored', {
+              detail: { scopeKey: result.scopeKey, chainState: result.chainState },
+            }));
+          }
+        }
+        const same = Boolean(previous) && result.scopeKey === previous;
+        note(
+          els.recheckStatus,
+          same
+            ? `Rechecked · scope key unchanged (${String(result.scopeKey).slice(0, 8)}…), so the stored snapshot is still current.`
+            : `Rechecked · the derived status changed, the server now answers with scope ${result.scopeKey ? String(result.scopeKey).slice(0, 8) + '…' : 'unknown'}${result.charged ? ' (one calculation counted)' : ''}.`,
+          'info',
+        );
+      } catch (error) {
+        note(els.recheckStatus, describeError(error, 'Could not recheck the derived status'), 'error');
+      } finally {
+        setBusy('recheck', els.recheck, false);
+        refresh();
+      }
+    }
+
+    els.history.addEventListener('click', () => { void loadHistory(); });
+    els.subscribe.addEventListener('click', () => { void subscribe(); });
+    els.unsubscribe.addEventListener('click', () => { void unsubscribe(); });
+    els.recheck.addEventListener('click', () => { void recheck(); });
+    if (els.exportJson) els.exportJson.addEventListener('click', () => { void deliver('json'); });
+    if (els.exportCsv) els.exportCsv.addEventListener('click', () => { void deliver('csv'); });
+    if (els.token) els.token.addEventListener('input', refresh);
+    root.addEventListener('focusin', refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refresh();
+    });
+
+    refresh();
+  }
+</script>
