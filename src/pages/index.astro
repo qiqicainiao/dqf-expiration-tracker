@@ -109,6 +109,11 @@ const organizationJsonLd = {
         控制台报 `NotFoundError: removeChild ... not a child of this node`（4 条同类错误）。
         translate=no / notranslate 是 Google 官方的"禁止翻译此元素"标记，让翻译器跳过整个 island。
       */}
+      {/* 链体验状态宿主（体验契约 §4.4）：派生状态的失败/空/限流/额度/需登录只由
+          chain-ui.js 渲染，避免与岛内 banner、EmptyState 各说一套。必须在派生状态区之前；
+          样式由脚本运行时注入 #vr-chain-ui-style，这里不加任何 CSS。 */}
+      <div id="vr-state-host" class="vr-state-host" hidden></div>
+
       <div class="notranslate" translate="no">
         <TrackerApp client:load />
       </div>

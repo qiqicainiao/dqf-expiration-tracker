@@ -172,6 +172,109 @@ function driverLabel(driver: DriverRecord, index: number): string {
 }
 
 /**
+ * 链体验状态机（单一源 public/assets/js/chain-ui.js，站点不得手改副本）。
+ *
+ * 派生状态的失败 / 空 / 限流 / 额度用完 / 需登录这五种可见状态只由 chainUI 渲染
+ * （宿主 #vr-state-host，样式由脚本运行时注入）。chain-ui.js 未加载（CSP、旧缓存、
+ * 脚本被拦）时 chainSet() 返回 false，调用方回退到原有 banner 文案 —— 可降级，
+ * 绝不因为状态卡片渲染失败而中断记录流程。
+ */
+interface ChainUi {
+  get(): string;
+  set(state: string, payload?: Record<string, unknown>): void;
+  reset(): void;
+}
+
+const CHAIN_COPY = {
+  failed: {
+    title: 'The expiration status could not be refreshed',
+    text: 'Your saved drivers and dates are still in this browser. Retry the check when you are ready, or keep editing — the tracker derives the due dates from what you enter.',
+  },
+  empty: {
+    title: 'No due dates derived yet',
+    text: 'This driver has no document dates to work from. Enter a medical card, MVR pull, CDL or annual review date and the tracker shows when each item comes due.',
+  },
+  rate_limit: {
+    title: 'Too many checks in a short time',
+    text: 'The check service is throttling requests from this device. Wait a moment, then retry.',
+  },
+  quota: {
+    title: 'Free checks used up for today',
+    text: 'This device has used its free daily checks. A paid plan removes the daily cap and keeps your saved drivers here.',
+  },
+  blocked: {
+    title: 'Sign-in required',
+    text: 'Another check needs a signed-in account before it can run. Sign in, then retry — your saved dates stay in this browser.',
+  },
+  resumed: {
+    title: 'Saved expiration snapshot restored',
+    text: 'Showing the derived status the server kept for this file. Recheck for fresh due windows.',
+  },
+};
+
+const CHAIN_ACTIONS: Record<string, { label: string; action: string; primary?: boolean }[]> = {
+  failed: [{ label: 'Retry', action: 'retry', primary: true }],
+  rate_limit: [{ label: 'Retry', action: 'retry', primary: true }],
+  empty: [{ label: 'Add a document date', action: 'modify', primary: true }],
+  quota: [{ label: 'Compare plans', action: 'upgrade', primary: true }],
+  blocked: [{ label: 'Sign in', action: 'signin', primary: true }],
+};
+
+/** /check 的 HTTP 状态 → 契约状态。403 的付费墙仍由 paywall-403.js 画，这里只补状态文案。 */
+function chainStateForStatus(status: number): 'failed' | 'rate_limit' | 'quota' | 'blocked' {
+  if (status === 429) return 'rate_limit';
+  if (status === 401) return 'blocked';
+  if (status === 403) return 'quota';
+  return 'failed';
+}
+
+let chainUiInstance: ChainUi | null = null;
+let chainActionHandler: ((action: string) => void) | null = null;
+
+function chainUi(): ChainUi | null {
+  if (chainUiInstance) return chainUiInstance;
+  const factory = (window as Window & {
+    VRChainUI?: { create?: (options: Record<string, unknown>) => ChainUi };
+  }).VRChainUI;
+  if (!factory || typeof factory.create !== 'function') return null;
+  try {
+    chainUiInstance = factory.create({
+      host: '#vr-state-host',
+      copy: CHAIN_COPY,
+      onAction: (action: string) => {
+        if (chainActionHandler) chainActionHandler(action);
+      },
+    });
+  } catch {
+    chainUiInstance = null;
+  }
+  return chainUiInstance;
+}
+
+/** 渲染一个链状态；返回 true 表示已由 chainUI 接管，调用方不要再写原有状态文案。 */
+function chainSet(state: string, payload: Record<string, unknown> = {}): boolean {
+  const ui = chainUi();
+  if (!ui) return false;
+  try {
+    ui.set(state, Object.assign({ actions: CHAIN_ACTIONS[state] ?? [] }, payload));
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/** 只有当前状态仍是 state 时才收起卡片，避免把别处刚设置的状态清掉。 */
+function chainResetIf(state: string): void {
+  const ui = chainUiInstance;
+  if (!ui || ui.get() !== state) return;
+  try {
+    ui.reset();
+  } catch {
+    /* 状态重置失败不影响主流程 */
+  }
+}
+
+/**
  * 用量标识（T4.1）：一个 id = 一次"主动计算"。
  * 实现搬进 `lib/chain/usage`，因为 `#vr-recheck` 入口在 React 岛外也要用同一把钥匙。
  */
@@ -183,6 +286,9 @@ export default function TrackerApp() {
   const [today, setToday] = useState('');
   const [storageMode, setStorageMode] = useState<'ready' | 'memory'>('ready');
   const [banner, setBanner] = useState<BannerState | null>(null);
+  // 降级文案：只有 chain-ui.js 不可用（CSP / 旧缓存 / 脚本被拦）时才渲染到 banner，
+  // 可用时失败/限流/额度/需登录这些可见状态只由 chainUI 渲染。
+  const [gateNotice, setGateNotice] = useState<string | null>(null);
   const [crossTab, setCrossTab] = useState(false);
   const [prefillInvalid, setPrefillInvalid] = useState(false);
   const [prefillNote, setPrefillNote] = useState('');
@@ -207,9 +313,29 @@ export default function TrackerApp() {
   // 现在每次"真实计算"（加一个司机 / 导入 / 保存示例）换一个 `X-Usage-Id` 并问一次
   // `/check`；同一个 id 刷新页面不重复计费（服务端 quota_once 去重）。
   const gateSeq = useRef(0);
+  // 每次闸门往返结束 +1：空态判定依赖它，才能在 running/result 收尾后重新落卡。
+  const [gateTick, setGateTick] = useState(0);
+
+  /** chainUI 接管失败态；不可用时回退到 banner 文案（403 另有 paywall-403.js 的付费墙，不重复叙述）。 */
+  const reportGateFailure = useCallback((state: 'failed' | 'rate_limit' | 'quota' | 'blocked') => {
+    if (chainSet(state)) {
+      setGateNotice(null);
+      return;
+    }
+    const fallback: Record<string, string> = {
+      failed: 'The expiration check could not be completed. Your saved drivers are still here — check your connection and retry.',
+      rate_limit: 'Too many checks in a short time. Wait a moment, then retry.',
+      quota: '',
+      blocked: 'Sign in to run another check — your saved dates stay in this browser.',
+    };
+    setGateNotice(fallback[state] || null);
+  }, []);
+
   const requestGate = useCallback(async (usageId: string, chainInput?: DqfChainInput): Promise<boolean> => {
     if (typeof fetch !== 'function') return false;
     const seq = ++gateSeq.current;
+    // 开始计算：只记录状态，不占位渲染（结果 DOM 仍由 React 负责），并撤下上一次的状态卡。
+    chainSet('running', { render: false });
     try {
       const resp = await fetch(`/bff/${SITE_ID}/check`, {
         method: 'POST',
@@ -232,15 +358,23 @@ export default function TrackerApp() {
         if (chainInput && envelope.data?.chain_state) setChainSnapshot(envelope.data.chain_state);
         const allowed = envelope.data?.allowed !== false;
         setComputeGateOk(allowed);
+        setGateNotice(null);
+        // 派生状态成功：只记录 result，不占位渲染。
+        chainSet('result', { render: false });
         return allowed;
       }
       setComputeGateOk(false);
+      reportGateFailure(chainStateForStatus(resp.status));
       return false;
     } catch {
-      // 网络错/403 都保持未放行；403 的具体文案由 paywall-403.js 负责。
+      setComputeGateOk(false);
+      reportGateFailure('failed');
       return false;
+    } finally {
+      // 一次闸门往返结束：让"派生状态为空"的判定在 running/result 收尾后重新落卡。
+      setGateTick((tick) => tick + 1);
     }
-  }, []);
+  }, [reportGateFailure]);
 
   const driversRef = useRef<DriverRecord[]>([]);
   const draftRef = useRef<DriverRecord | null>(null);
@@ -266,6 +400,16 @@ export default function TrackerApp() {
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
     setToast({ message, undo });
     toastTimer.current = window.setTimeout(() => setToast(null), 6000);
+  }, []);
+
+  /** chainUI 的 modify 动作：把焦点带回输入区（第一个日期输入框，没有就回到引导卡）。 */
+  const focusFirstDateInput = useCallback(() => {
+    const target =
+      document.querySelector<HTMLElement>('#tracker input:not([type="hidden"]):not([disabled])')
+      ?? document.querySelector<HTMLElement>('#tracker .empty-state .btn');
+    if (!target) return;
+    target.scrollIntoView({ block: 'center' });
+    target.focus({ preventScroll: true });
   }, []);
 
   const persist = useCallback(
@@ -419,6 +563,52 @@ export default function TrackerApp() {
       if (pendingDelete.current) window.clearTimeout(pendingDelete.current.timer);
     };
   }, [saver]);
+
+  // chainUI 的动作接线：retry=重新问一次闸门（重新计算）、modify=聚焦输入、
+  // upgrade=定价页、signin=登录。岛外的 ChainPanel 也有入口，这里只补状态卡上的按钮。
+  useEffect(() => {
+    chainActionHandler = (action: string) => {
+      if (action === 'retry') {
+        void requestGate(ensureUsageId());
+        return;
+      }
+      if (action === 'modify') {
+        focusFirstDateInput();
+        return;
+      }
+      if (action === 'upgrade') {
+        window.location.href = '/pricing';
+        return;
+      }
+      if (action === 'signin') {
+        const account = (window as Window & {
+          VRAccount?: { openAuth?: (mode?: string) => void };
+        }).VRAccount;
+        if (account && typeof account.openAuth === 'function') {
+          account.openAuth('login');
+          return;
+        }
+        window.location.href = '/account';
+      }
+    };
+    return () => {
+      chainActionHandler = null;
+    };
+  }, [focusFirstDateInput, requestGate]);
+
+  // 空结果只由 chainUI 渲染：闸门放行且有司机、但一条文档日期都没有 = 派生状态为空。
+  // （没有任何司机时是首次使用的引导卡 EmptyState，属 idle，不是"空结果"，故意不接管；
+  //  闸门未放行时是 failed/quota 态，也不该被空态覆盖。）
+  const hasNothingToDerive = !booting && computeGateOk && drivers.length > 0 && drivers.every(
+    (driver) => Object.keys(driver.documents).length === 0,
+  ) && !draft;
+  useEffect(() => {
+    if (!hasNothingToDerive) {
+      chainResetIf('empty');
+      return;
+    }
+    chainSet('empty');
+  }, [hasNothingToDerive, gateTick]);
 
   const handleDriverChange = useCallback((uuid: string, updated: DriverRecord) => {
     setDrivers((previous) =>
@@ -647,6 +837,13 @@ export default function TrackerApp() {
       {prefillNote ? (
         <div className="banner banner--info" id="dqf-prefill-note" role="status">
           <p>{prefillNote}</p>
+        </div>
+      ) : null}
+
+      {/* 降级提示：只有 chain-ui.js 没加载时才会出现；正常加载时这些状态由 #vr-state-host 渲染。 */}
+      {gateNotice ? (
+        <div className="banner banner--danger" role="alert">
+          <p>{gateNotice}</p>
         </div>
       ) : null}
 

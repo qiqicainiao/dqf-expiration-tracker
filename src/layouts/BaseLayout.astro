@@ -109,6 +109,10 @@ if (breadcrumb?.length) {
     <meta name="twitter:image" content={ogImageUrl} />
     <meta name="theme-color" content={themeColor} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {/* 链体验状态机（单一源 public/assets/js/chain-ui.js，站点不得手改副本）。
+        必须在站点自己的脚本（岛屿 / paywall-403 / account）之前加载。
+        /assets/* 在 public/_headers 里是 30 天 immutable 缓存：换分发版本必须同步改 ?v=。 */}
+    <script is:inline src="/assets/js/chain-ui.js?v=0.2.0" defer></script>
     <script is:inline src="/_site_config.js?v=1.1.1"></script>
     <script src="/bff/js/vr-dqf-tracker.js?v=3.2.0" data-vr-site="dqf-tracker" defer></script>
     {structuredData.map((item) => (
