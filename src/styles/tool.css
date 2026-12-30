@@ -854,7 +854,9 @@
 }
 
 .account-link {
-  min-height: 44px;
+  /* U1.4：44px 在亚像素布局下会被量到 43.99，触控判据按实数 <44 判红；留 2px 余量 */
+  min-height: 46px;
+  min-width: 46px;
   padding: 0;
   color: var(--ink-muted);
   background: none;
