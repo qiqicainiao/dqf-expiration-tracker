@@ -873,6 +873,16 @@
   text-underline-offset: 3px;
 }
 
+/* 后端共享 account-ui.css 里 `#account-slot .account-link` 用了 min-height/min-width:44px !important，
+   同特异性下会把这颗 Sign in 打回 44px，亚像素又被量成 43.99（U1.4 假红）。
+   这里用更高特异性（ID + 标签 + 类）压过它，不改共享 CSS 也能保证触控目标 ≥46px。 */
+#account-slot a.account-link,
+#account-slot button.account-link,
+#account-slot .account-link {
+  min-height: 46px !important;
+  min-width: 46px !important;
+}
+
 .account-who {
   min-width: 0;
   max-width: 180px;
